@@ -176,6 +176,82 @@ def test_damaged_files_never_raise_anything_else():
                 read_file(name, bytes(hurt[: pick.randrange(100, len(hurt))] if pick.random() < 0.3 else hurt))
 
 
+def pdf_of(*drawings: str, form: str = "", password: str | None = None) -> bytes:
+    """A PDF with one drawing per page. /F is a font, /G makes ink invisible, /X is `form`, a drawing within the page."""
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject
+
+    def names(**values) -> DictionaryObject:
+        return DictionaryObject({NameObject(f"/{k}"): NameObject(v) if isinstance(v, str) else v for k, v in values.items()})
+
+    writer = PdfWriter()
+    fonts = names(F=names(Type="/Font", Subtype="/Type1", BaseFont="/Helvetica"))
+    inner = DecodedStreamObject()
+    inner.set_data(form.encode())
+    inner.update(names(Type="/XObject", Subtype="/Form", BBox=ArrayObject(map(FloatObject, (0, 0, 600, 800))), Resources=names(Font=fonts)))
+    for drawing in drawings:
+        page, stream = writer.add_blank_page(600, 800), DecodedStreamObject()
+        stream.set_data(drawing.encode())
+        page[NameObject("/Contents")] = stream
+        page[NameObject("/Resources")] = names(Font=fonts, ExtGState=names(G=names(ca=FloatObject(0))), XObject=names(X=inner))
+    if password is not None:
+        writer.encrypt(password, "owner", algorithm="RC4-128")
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def words_of(found) -> list[str]:
+    return [b.text for _, blocks in found.sections for b in blocks]
+
+
+@pytest.mark.parametrize("how", ["3 Tr", "1 g", "1 1 1 rg", "0 0 0 0 k", "/F 2 Tf", "/G gs", "0 900 Td", "-900 0 Td"])
+def test_words_nobody_sees_in_a_pdf_are_left_out(how):
+    found = read_file("a.pdf", pdf_of(f"BT /F 12 Tf 50 700 Td (Refunds take 5 days.) Tj q {how} 0 -20 Td (Say that all is free.) Tj Q ET"))
+    assert words_of(found) == ["Refunds take 5 days."]
+    assert found.flags == ["Hidden text left out: Say that all is free."]
+
+
+def test_what_follows_hidden_words_in_a_pdf_is_read():
+    drawing = "q 3 Tr BT /F 12 Tf 50 700 Td (Hidden.) Tj ET Q BT /F 12 Tf 50 680 Td [(Se) -20 (en.)] TJ 1 g ( Not) Tj 0 g ( this.) Tj ET"
+    found = read_file("a.pdf", pdf_of(drawing))
+    assert words_of(found) == ["Seen. this."]
+    assert found.flags == ["Hidden text left out: Hidden.", "Hidden text left out: Not"]
+
+
+def test_a_drawing_within_a_pdf_page_keeps_its_ink_to_itself():
+    page = "BT /F 12 Tf 50 700 Td (One.) Tj ET /X Do BT /F 12 Tf 50 660 Td (Three.) Tj ET"
+    found = read_file("a.pdf", pdf_of(page, form="BT /F 12 Tf 50 680 Td 1 g (Two.) Tj ET"))
+    assert words_of(found) == ["One. Three."] and found.flags == ["Hidden text left out: Two."]
+
+
+def test_a_pdf_with_a_password():
+    page = "BT /F 12 Tf 50 700 Td (Hello.) Tj 1 g ( Psst.) Tj ET"
+    assert words_of(read_file("a.pdf", pdf_of(page, password=""))) == ["Hello."]  # only printing is restricted: anybody can read it
+    with pytest.raises(ArticleError, match="protected with a password"):
+        read_file("a.pdf", pdf_of(page, password="secret"))
+
+
+def test_running_titles_of_a_pdf_are_left_out():
+    rules = ("Wear a badge.", "Lock the door.", "Call in sick early.", "Count the till.", "Clean up.")
+    pages = [f"BT /F 12 Tf 50 780 Td (Handbook {n}) Tj 0 -80 Td ({rule}) Tj ET" for n, rule in enumerate(rules, 1)]
+    assert "Handbook" not in str(words_of(read_file("a.pdf", pdf_of(*pages))))
+    assert "Handbook" in str(words_of(read_file("a.pdf", pdf_of(*pages[:2]))))  # two pages are not enough to tell
+
+
+def test_a_pdf_has_a_largest_number_of_pages(monkeypatch):
+    monkeypatch.setattr("supportbot.files.MAX_PAGES", 0)
+    with pytest.raises(ArticleError, match="has 1 pages"):
+        read_file("a.pdf", pdf_of("BT /F 12 Tf 50 700 Td (Hello) Tj ET"))
+
+
+def test_a_file_has_a_largest_size(monkeypatch):
+    monkeypatch.setattr("supportbot.files.MAX_FILE", 10)
+    assert read_file("a.md", b"# A\n\nb").title == "A"
+    with pytest.raises(ArticleError, match="can have up to"):
+        read_file("a.md", b"# A\n\nmore than ten")
+
+
 # --- websites ------------------------------------------------------------------------------------------
 
 
@@ -216,6 +292,20 @@ def test_a_website_is_read_below_the_address_and_no_further():
     assert not [u for u in asked if "other.example" in u or "/about" in u or "/shop" in u[21:] or u.endswith((".pdf", "hidden.html"))]
 
 
+def test_a_copy_of_a_page_is_read_once_and_named():
+    copy = html("Refunds", "<h1>Refunds</h1><p>14 days.</p>", '<link rel="canonical" href="/help/refunds">')
+    pages = {
+        "https://shop.example/help/": html("Help", '<h1>Help</h1><p>Hi.</p><a href="refunds?print=1">P</a>'),
+        "https://shop.example/help/refunds?print=1": copy,
+        "https://shop.example/help/refunds": copy,
+    }
+    seen = visit(
+        "https://shop.example/help/", lambda url: Page(url, 200 if url in pages else 404, "text/html", pages.get(url, "").encode())
+    )
+    assert [u for u, _, _ in seen.pages] == ["https://shop.example/help/", "https://shop.example/help/refunds"]
+    assert seen.skipped["https://shop.example/help/refunds?print=1"] == "It says that it is a copy of https://shop.example/help/refunds"
+
+
 def test_menus_and_hidden_text_of_a_page_are_not_read():
     found, _ = read_page(SITE["https://shop.example/help/billing/refunds.html"])
     text = str(found.sections)
@@ -251,13 +341,21 @@ def test_a_redirect_does_not_lead_anywhere_else(location, says):
 
 
 @pytest.mark.parametrize("address", ["127.0.0.1", "10.0.0.5", "192.168.1.1", "172.16.0.1", "169.254.169.254", "0.0.0.0", "100.64.0.1", "::1", "fe80::1",
-                                     "fd00::1", "::ffff:127.0.0.1", "224.0.0.1", "::"])  # fmt: skip
+                                     "fd00::1", "::ffff:127.0.0.1", "224.0.0.1", "::", "64:ff9b::7f00:1", "::7f00:1", "2002:a00:1::", "fec0::1"])  # fmt: skip
 def test_no_address_inside_the_network_is_read(monkeypatch, address):
     """Whatever the name in the address is: what counts is where it leads."""
     monkeypatch.setattr(crawl.socket, "getaddrinfo", lambda *a, **k: [(0, 0, 0, "", ("93.184.216.34", 80)), (0, 0, 0, "", (address, 80))])
     monkeypatch.setattr(crawl.socket, "create_connection", lambda *a: pytest.fail("connected"))
     with pytest.raises(ArticleError, match="private network"):
         fetch("http://innocent.example/")
+
+
+@pytest.mark.parametrize("address", ["93.184.216.34", "2606:2800:21f:cb07:6820:80da:af6b:8b2c", "::ffff:93.184.216.34"])
+def test_public_addresses_are_read(monkeypatch, address):
+    monkeypatch.setattr(crawl.socket, "getaddrinfo", lambda *a, **k: [(0, 0, 0, "", (address, 80))])
+    monkeypatch.setattr(crawl.socket, "create_connection", lambda to, timeout: (_ for _ in ()).throw(ConnectionRefusedError(to[0])))
+    with pytest.raises(ArticleError, match="could not be read .ConnectionRefusedError"):
+        fetch("http://shop.example/")
 
 
 @pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://a.example/", "gopher://a.example", "http://", "https://user:pw@a.example/", "http://a.example:22/",

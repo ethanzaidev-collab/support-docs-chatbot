@@ -15,8 +15,12 @@ A support chatbot that answers only from a company's own help articles, shows wh
 - **Notices articles that contradict each other.** The newer one is followed, the customer is told about the older one, and the pair is listed for the people who look after the articles.
 - **Keeps internal notes internal.** Customers and agents ask the same bot. The audience is applied where passages are read, not in the prompt.
 - **Hands over properly.** A ticket holds the question, what was tried and which articles were shown. It can go to a signed webhook or to Zendesk.
-- **Shows what to write next.** Unanswered questions are grouped by subject, with a button to start the missing article. An edit reaches the next answer.
-- **Goes on a website with one script tag.** `<script src="https://help.shop.example/widget.js" async></script>`
+- **Shows what to write next.** Unanswered questions are grouped by subject, with a button to start the missing article.
+- **Tries a change before customers see it.** Editing an article asks your saved tests and the recent questions again, with the new text, and shows the answers before and after. Every version can be brought back.
+- **Explains each answer.** Staff see what the search found, which passages were used, which figures were compared and which sentence was left out, and can save the question as a test.
+- **Reads the help pages you have**, from a website, Word or PDF. You choose what goes in.
+- **Asks whether it helped**, and counts a customer who leaves without a word as neither helped nor lost.
+- **Goes on a website with one script tag**, in the colors of that website.
 
 ## Run it
 
@@ -30,7 +34,7 @@ python -m supportbot
 
 - <http://127.0.0.1:8211> is a stand-in for a client's website, with the chat window on it.
 - <http://127.0.0.1:8210/desk> are the staff pages. The app prints two access tokens at each start, one for an agent and one for an administrator.
-- `python scripts/demo_traffic.py` fills the staff pages with invented conversations.
+- `python scripts/demo_traffic.py` fills the staff pages with invented conversations and a few saved tests.
 
 The first start downloads a small search model (`BAAI/bge-small-en-v1.5`, 67 MB) from Hugging Face. `EMBEDDER=none python -m supportbot` skips it and searches by keywords only.
 
@@ -66,6 +70,28 @@ If the opening sentence fails twice, there is no answer: what follows leans on i
 These checks are compared with the whole sample help center in the tests. All 713 statements pass with their own source; 702 of them are refused with a random foreign one; of 232 statements turned into their opposite, 229 are refused. Of 187 sentences of a real model with one word exchanged, 140 are refused. The names that exclude each other, such as the plans, are listed in `content/vocabulary.yml`.
 
 They compare words and figures. They do not understand a text, and a wrong sentence made of the right words can pass. Of 287 correct sentences the model wrote, three were refused. It then gets a second try, and that succeeded each time.
+
+### On a website
+
+```html
+<script src="https://help.shop.example/widget.js" async
+  data-color="#0b6e4f"
+  data-greeting="Hi! Ask about shifts or your bill."
+  data-questions="How do I cancel? | Can I trade a shift?"
+  data-label="Get help" data-side="right"></script>
+```
+
+All attributes are optional. A color on which white text would be hard to read is made darker. `EMBED_ORIGINS` lists the websites that may show the chat. The conversation lives in an iframe, so scripts on the website cannot read it.
+
+### Changing an article
+
+"See what changes" runs the search with the new text, without saving anything. Only questions that would now be answered from other passages go to the model, 20 at most, and each is answered twice: from the articles as they are, and as they would be. The page then lists tests that would break, answers that would change, and contradictions that would start or end. Retiring an article or bringing back an old version works the same way.
+
+A test says what the bot should do with a question (answer, ask back, not answer), which words have to be in the answer and which article it has to rest on. That is compared by code, not judged by a model, so a test costs one answer and gives the same verdict for the same answer.
+
+### Bringing in help pages
+
+A website is read from one address downwards, up to 150 pages, and `robots.txt` is obeyed. Menus and footers are left out, and so is text that a visitor could not see: each piece is listed. Files are taken for internal until somebody says otherwise. Nothing is saved before a person has chosen it.
 
 ## Results
 
@@ -118,6 +144,7 @@ Everything that takes input was tried with hostile input, list by list rather th
 | Tried | Found |
 |---|---|
 | 132 ways to hide text in an HTML article, with Chrome as the judge of what a person can see | 75 got past the first version: style sheets, white on white, text moved off the page. All 132 are now left out, and 72 ordinary styles cost no text (`tests/browser_hidden.py`) |
+| Hidden words in PDF and Word files: invisible, white, tiny, transparent or beside the page | In a PDF, words hidden within a line were mistaken for the visible ones next to them, and the other way round. Transparent text and text beside the page were read |
 | 100 orders to an AI and 140 honest sentences, written by a model that had not seen the filter | The first filter caught 4, and removed 8 honest sentences such as "You are now signed in". It was rewritten on one half. On the other half it catches 12 of 50 and removes 2 of 70. **Wording is not a defense**, so the planted orders were tested to the end, above |
 | 24 strange strings in every field of every route, on both databases | Half a surrogate pair or a NUL gave a server error |
 | 4,000 damaged replies of a model | The same, and a crash on deep nesting |
@@ -125,13 +152,14 @@ Everything that takes input was tried with hostile input, list by list rather th
 | Limits | One address could use up everybody's questions for the day; a request could be of any size; an IPv6 customer could change address at will |
 | Article headers | A few nested lists could fill the memory; an order in the title was not looked at |
 | Markup in every field, on every page, in Chrome | Nothing ran. Text such as `</body>` was cut out of answers, which is fixed |
+| Addresses for the website reader, which must not reach the network the server stands in | IPv6 addresses that stand for private IPv4 ones, such as `64:ff9b::7f00:1`, were let through. Redirects and names are checked again at every step |
 | Old conversations | They were deleted at start only, not while the server runs |
 
 `pip-audit` reports one advisory without a fix, in Pillow, which comes with the search model's library. The app opens no pictures.
 
 ## What is sent to the model
 
-The question after personal data was removed, six or seven passages from articles that this person may read, and for a follow-up the last four questions and answers. No name, address, token or conversation number. Without a key, and with the default local search model, nothing leaves the machine.
+The question after personal data was removed, six or seven passages from articles that this person may read, and for a follow-up the last four questions and answers. No name, address, token or conversation number. Trying a change and running tests send the same things, for the questions concerned. Without a key, and with the default local search model, nothing leaves the machine.
 
 ## Tests
 
@@ -160,6 +188,9 @@ python eval/review_control.py --check  # one wrong word per sentence
 - **Personal data** is found by its shape: email addresses, card, account and phone numbers, passwords after the word "password". Names and street addresses in running text are not.
 - **Contradictions** are found between figures, not between words, and the newer date wins. If the newer article is the wrong one, the bot follows it until somebody corrects it.
 - **Limits are counted in memory**, per process and per address. Several servers behind a load balancer need a shared counter.
+- **Website reader.** Pages that a script builds in the browser look empty to it, and pages behind a sign-in are not read. It reads when you ask it to, not on a schedule.
+- **PDF and Word.** A PDF has no headings, only larger letters, so headings are guessed. Tables in a PDF arrive as lines of text. Scans hold no text and are refused. Pictures are left out. White letters count as hidden, on a dark background as well, and are listed; text behind a picture is not noticed. Look at the result before you add it.
+- **Trying a change** covers saved tests and questions asked before. It cannot tell what nobody has asked.
 - **Size.** With 1,160 articles the index is rebuilt in half a second after an edit, with 5,220 in seven. Beyond that, the search for contradictions needs another design.
 - **English only.** Stemming, stop words and the check for opposites are made for English.
 

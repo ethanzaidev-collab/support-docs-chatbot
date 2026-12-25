@@ -57,6 +57,10 @@ Fetch = Callable[[str], Page]
 # --- one request -------------------------------------------------------------------------------------------
 
 
+# Public addresses are all in here. Outside of it, 64:ff9b::/96 and others stand for IPv4 addresses, private ones included.
+_PUBLIC_V6 = ipaddress.ip_network("2000::/3")
+
+
 def _addresses(host: str, port: int, private: bool) -> list[str]:
     try:
         found = {info[4][0] for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)}
@@ -65,7 +69,8 @@ def _addresses(host: str, port: int, private: bool) -> list[str]:
     for address in found:
         ip = ipaddress.ip_address(address.partition("%")[0])
         ip = getattr(ip, "ipv4_mapped", None) or ip
-        if not private and (not ip.is_global or ip.is_multicast):
+        inside = not ip.is_global or ip.is_multicast or (ip.version == 6 and ip not in _PUBLIC_V6)
+        if inside and not private:
             raise Refused(f"{host} is an address inside a private network. Set READ_PRIVATE_SITES=on to allow that")
     return sorted(found, key=lambda a: ":" in a)
 
@@ -312,6 +317,7 @@ def visit(start: str, get: Fetch, clock: Callable[[], float] = time.monotonic) -
                     continue
                 own = _tidy(urljoin(got.url, parts.canonical)) if parts.canonical else got.url
                 if own != got.url and wanted(own):  # the page says that it is a copy of another one
+                    out.skipped[url] = f"It says that it is a copy of {own}"
                     links = [own]
                 else:
                     if any(blocks for _, blocks in found.sections):

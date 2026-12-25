@@ -202,7 +202,7 @@ class _Word:
         pending = [element]
         while pending:
             node = pending.pop()
-            if node.tag in (f"{_W}del", f"{_W}moveFrom", f"{_W}pPr", f"{_W}instrText"):
+            if node.tag in (f"{_W}del", f"{_W}moveFrom", f"{_W}pPr"):
                 continue
             if node.tag == f"{_W}r":
                 text = "".join(
@@ -267,7 +267,10 @@ def _pdf(data: bytes) -> Found:
     lines: list[_Line] = []
     hidden: list[str] = []
     for number, page in enumerate(reader.pages):
-        lines += _lines(page, number, hidden)
+        seen, dropped = _lines(page, number)
+        lines += seen
+        if dropped:
+            hidden += [x.text for x in _lines(page, number, unseen=True)[0]]
     lines = [x for x in _without_furniture(lines, len(reader.pages)) if not _PRINTED.match(x.text)]
     found = Found(str((reader.metadata and reader.metadata.title) or ""), flags=_hidden(hidden))
     if not lines:
@@ -322,39 +325,68 @@ def _pdf(data: bytes) -> Found:
     return found
 
 
-def _lines(page, number: int, hidden: list[str]) -> list[_Line]:
-    """The lines of one page from top to bottom, with the size of their letters."""
-    pieces: dict[float, list[tuple[float, float, str]]] = {}
-    state = {"mode": 0, "white": False}
-    kept: list[dict] = []
+_SHOWS = {"Tj": 0, "TJ": 0, "'": 0, '"': 2}  # the operators that write text, and which operand holds it
 
-    def operator(op, args, cm, tm) -> None:
+
+def _lines(page, number: int, unseen: bool = False) -> tuple[list[_Line], bool]:
+    """The lines of one page from top to bottom, with the size of their letters. With `unseen`, the words nobody can see
+    instead. Also returns whether something was dropped.
+
+    The library hands over text some time after it was written, when color and size may have changed already. So what
+    is not wanted is emptied before the library reads it.
+    """
+    pieces: dict[float, list[tuple[float, float, str]]] = {}
+    ink = {"mode": 0, "white": False, "clear": False, "size": 12.0}
+    kept: list[dict] = []
+    forms: list[tuple[dict, list[dict]]] = []  # what to go back to after a drawing within the page
+    box = page.cropbox
+    dropped = False
+
+    def before(op, args, cm, tm) -> None:
+        nonlocal dropped, kept
         name = op.decode("latin-1") if isinstance(op, bytes) else str(op)
         if name == "q":
-            kept.append(dict(state))
+            kept.append(dict(ink))
         elif name == "Q" and kept:
-            state.update(kept.pop())
+            ink.update(kept.pop())
+        elif name == "Do":
+            forms.append((dict(ink), kept))
+            kept = []
         elif name == "Tr" and args:
-            state["mode"] = int(args[0])
+            ink["mode"] = int(args[0])
+        elif name == "Tf" and len(args) > 1:
+            ink["size"] = float(args[1])
+        elif name == "gs" and args:
+            ink["clear"] = _opacity(page, args[0], 0.0 if ink["clear"] else 1.0) < 0.1
         elif name in ("g", "rg", "sc", "scn", "k") and args:
             numbers = [float(a) for a in args if isinstance(a, int | float)]
             if name == "k" or len(numbers) == 4:
-                state["white"] = len(numbers) == 4 and max(numbers) < 0.08
+                ink["white"] = len(numbers) == 4 and max(numbers) < 0.08
             else:
-                state["white"] = len(numbers) in (1, 3) and min(numbers) > 0.92
+                ink["white"] = len(numbers) in (1, 3) and min(numbers) > 0.92
+        elif name in _SHOWS and len(args) > _SHOWS[name]:
+            x, y = _place(cm, tm)
+            tiny = abs(ink["size"] * (tm[3] or tm[1] or 1) * (cm[3] or cm[1] or 1)) < 4
+            outside = not forms and not (box.left - 2 <= x <= box.right and box.bottom - 2 <= y <= box.top)
+            hidden = ink["mode"] in (3, 7) or ink["white"] or ink["clear"] or tiny or outside
+            if hidden != unseen:
+                args[_SHOWS[name]] = type(args[_SHOWS[name]])()
+                dropped = True
+
+    def after(op, args, cm, tm) -> None:
+        nonlocal kept
+        if op in (b"Do", "Do") and forms:
+            state, kept = forms.pop()
+            ink.update(state)
 
     def text(piece: str, cm, tm, font, size) -> None:
-        if not piece.strip():
-            return
-        real = abs(float(size or 0) * (tm[3] or tm[1] or 1) * (cm[3] or cm[1] or 1))
-        if state["mode"] in (3, 7) or state["white"] or real < 4:
-            hidden.append(piece)
-            return
-        x, y = tm[4] * cm[0] + tm[5] * cm[2] + cm[4], tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
-        place = next((k for k in pieces if abs(k - y) < max(1.5, real * 0.25)), y)
-        pieces.setdefault(place, []).append((x, real, piece))
+        if piece.strip():
+            real = abs(float(size or 0) * (tm[3] or tm[1] or 1) * (cm[3] or cm[1] or 1))
+            x, y = _place(cm, tm)
+            place = next((k for k in pieces if abs(k - y) < max(1.5, real * 0.25)), y)
+            pieces.setdefault(place, []).append((x, real, piece))
 
-    page.extract_text(visitor_operand_before=operator, visitor_text=text)
+    page.extract_text(visitor_operand_before=before, visitor_operand_after=after, visitor_text=text)
     out = []
     for y in sorted(pieces, reverse=True):
         parts = pieces[y]
@@ -362,7 +394,19 @@ def _lines(page, number: int, hidden: list[str]) -> list[_Line]:
         words = " ".join(visible("".join(p[2] for p in parts)).split())
         if words:
             out.append(_Line(number, min(p[0] for p in parts), y, round(size, 1), words))
-    return out
+    return out, dropped
+
+
+def _place(cm, tm) -> tuple[float, float]:
+    return tm[4] * cm[0] + tm[5] * cm[2] + cm[4], tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+
+
+def _opacity(page, name, otherwise: float) -> float:
+    """How much of the ink arrives on the paper: 0 is glass. `otherwise` if this setting does not say."""
+    try:
+        return float(page["/Resources"]["/ExtGState"][name].get_object().get("/ca", otherwise))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return otherwise
 
 
 def _without_furniture(lines: list[_Line], pages: int) -> list[_Line]:

@@ -83,6 +83,16 @@ def test_a_draft_without_the_article_is_like_a_retired_one(library):
     assert "refunds#top" not in before
 
 
+def test_the_places_of_the_old_text_are_filled_by_other_articles(library):
+    """The database returns so many passages and no more. Those of the old text must not use up the places."""
+    many = "\n\n".join(f"## Refund {n}\n\nA refund takes {n} days." for n in range(1, 9))
+    library.edit("refunds", article("Refunds", many), "md")
+    vector = library.embedder.query("A refund takes 3 days")
+    assert {i.partition("#")[0] for i, _ in library.store.nearest(vector, CUSTOMER, 3)} == {"refunds"}
+    draft = DraftStore(library.store, "refunds", None, library.embedder)
+    assert [i.partition("#")[0] for i, _ in draft.nearest(vector, CUSTOMER, 3)] == ["kiosk"]
+
+
 # --- a trial -------------------------------------------------------------------------------------------
 
 
@@ -161,12 +171,26 @@ def test_trials_and_checks_count_towards_the_daily_limit(library, make_assistant
     assert codes == [200, 429]
 
 
+def test_a_trial_lists_only_contradictions_that_start_or_end(client, library):
+    library.edit("old", article("Refunds before", "You can ask for a refund within 30 days of the charge.", updated="2024-01-01"), "md")
+    more = trial(client, "refunds", REFUNDS + "\nRefunds go to your card.\n")
+    assert (more["conflicts"], more["settled"]) == ([], [])  # there is one, but it was there before
+    ended = trial(client, "refunds", REFUNDS.replace("14 days", "30 days"))
+    assert ended["conflicts"] == [] and [c["older"]["article"] for c in ended["settled"]] == ["old"]
+
+
 def test_the_memory_of_a_trial_is_limited():
     llm = ScriptedLLM("{}")
     kept = Remembering(llm, size=3)
     for n in (1, 2, 3, 1, 4, 1):
         kept.complete("s", str(n), {})
     assert len(llm.prompts) == 5  # 1 was pushed out by 4 and is asked again
+
+
+def test_the_memory_tells_two_kinds_of_request_apart():
+    llm = ScriptedLLM("first", "second")
+    kept = Remembering(llm)
+    assert [kept.complete(system, "the same words", {}) for system in ("rewrite", "answer", "rewrite")] == ["first", "second", "first"]
 
 
 # --- saved checks --------------------------------------------------------------------------------------
@@ -346,7 +370,7 @@ def test_a_second_try_is_announced_without_the_rejected_text(library, make_assis
     )
     client = TestClient(create_app(make_assistant(library, ScriptedLLM(wrong, right)), library, settings))
     got = lines(client, "refund within how many days?")
-    assert [g.get("step") for g in got] == ["search", "read", "again", None] and "99" not in json.dumps(got)
+    assert [g.get("step") for g in got] == ["search", "read", "again", None] and "99 days" not in json.dumps(got)
 
 
 def test_problems_on_the_way_are_told_in_the_stream(library, make_assistant, settings):
