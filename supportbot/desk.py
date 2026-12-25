@@ -321,9 +321,9 @@ def desk_routes(
 
     @routes.post("/checks")
     def add_check(body: NewCheck, who: Manager) -> list[dict]:
-        store.add_check(
-            {"id": f"c-{secrets.token_hex(4)}", **body.model_dump(), "question": " ".join(visible(body.question).split())}, _now()
-        )
+        made = datetime.now(UTC).isoformat(timespec="microseconds")  # the list is in this order, also for two in one second
+        question = " ".join(visible(body.question).split())
+        store.add_check({"id": f"c-{secrets.token_hex(4)}", **body.model_dump(), "question": question}, made)
         return store.checks(who)
 
     @routes.delete("/checks/{check_id}")

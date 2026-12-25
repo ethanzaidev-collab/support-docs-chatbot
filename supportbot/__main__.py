@@ -53,17 +53,21 @@ say = partial(print, flush=True)  # shown at once, also when the output goes to 
 
 
 def demo_site(settings: Settings) -> ThreadingHTTPServer:
-    """A stand-in for a client's website: one page, on another port than the app and so another origin for the browser."""
-    page = (ROOT / "demo_site" / "index.html").read_bytes()
-    page = page.replace(b"http://127.0.0.1:8210", f"http://{settings.host}:{settings.port}".encode())
+    """A stand-in for a client's website, on another port than the app and so another origin for the browser.
+
+    One page with the chat window, and under /help/ a few pages for "Bring in pages or files" to read.
+    """
+    app, folder = f"http://{settings.host}:{settings.port}".encode(), ROOT / "demo_site"
+    pages = {f"/{p.relative_to(folder).as_posix()}": p.read_bytes().replace(b"http://127.0.0.1:8210", app) for p in folder.rglob("*.html")}
+    pages |= {name.removesuffix("index.html"): page for name, page in pages.items()}
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            found = self.path.split("?")[0] == "/"
-            self.send_response(200 if found else 404)
+            page = pages.get(self.path.split("?")[0])
+            self.send_response(200 if page else 404)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
-            self.wfile.write(page if found else b"")
+            self.wfile.write(page or b"Not here")
 
         def log_message(self, *args) -> None:
             pass

@@ -1,59 +1,22 @@
 // The staff pages: ask as an agent, tickets, conversations, and the state of the help center.
 
-import { type Article, Problem, type Reply, client } from "./api";
-import { articlePage, internalStamp } from "./article";
+import { Problem, asker } from "./api";
+import { internalStamp } from "./article";
 import { ChatView } from "./chatview";
+import { checksPage } from "./checks";
 import { button, count, day, el, get, moment } from "./dom";
+import { draft, editor, retire, trialResult } from "./editor";
+import { type Conflict, type Me, type Opened, type Side, attempt, call, desk, keep, kept, main, page, staff, told } from "./frame";
+import { importPage } from "./importing";
+import { type Turn, explained } from "./why";
 
-interface Me { role: "agent" | "admin"; brand: string; model: string; search: string; sends_to: string }
 interface Ticket {
   id: string; opened: string; status: "open" | "solved"; delivery: string; question: string; contact: string; reason: string;
   summary: { customer: string; outcome: string; help_desk: string }[]; articles_shown: { article: string; title: string }[];
 }
 interface Listed { ref: string; viewer: string; started: string; turns: number; first_question: string; answered: number; unanswered: number }
-interface Turn { question: string; standalone: string; reply: Reply; asked: string; trace: { hits?: [string, number, number][]; withheld?: [string, string][]; attempts?: number; model?: string; ms?: number } }
 interface Gap { topic: string; questions: string[]; times: number; conversations: number; last: string; closest: { article: string; title: string; internal: boolean } | null }
-interface Side { article: string; title: string; heading: string; updated: string; internal: boolean; text: string; says: string }
-interface Conflict { key: string; settled: boolean; newer: Side; older: Side }
 interface Row { id: string; title: string; category: string; audience: string; updated: string; version: number; flags: string[]; cited: number }
-interface Opened { id: string; source: string; format: "md" | "html"; version: number; flags: string[] }
-
-const KEY = "supportbot.token";
-let token: string | null = null;
-let me: Me | null = null;
-const call = client(() => token);
-const main = get("main");
-
-function keep(value: string | null): void {
-  token = value;
-  try {
-    if (value) sessionStorage.setItem(KEY, value);
-    else sessionStorage.removeItem(KEY);
-  } catch {
-    // Without storage the sign-in lasts until the page is reloaded.
-  }
-}
-
-function page(title: string, ...children: (Node | string)[]): void {
-  main.replaceChildren(el("h1", "", title), ...children);
-}
-
-const told = (text: string): HTMLElement => {
-  const note = el("p", "told", text);
-  note.setAttribute("role", "status");
-  return note;
-};
-
-/** Run something that talks to the server, and say on the page if it fails. */
-async function attempt(near: HTMLElement, work: () => Promise<void>): Promise<void> {
-  near.parentElement?.querySelectorAll(":scope > .problem").forEach((n) => n.remove());
-  try {
-    await work();
-  } catch (error) {
-    if (error instanceof Problem && error.status === 401) return signIn("Your sign-in has ended. Enter the token again.");
-    near.after(el("p", "problem", (error as Error).message));
-  }
-}
 
 // --- pages -----------------------------------------------------------------------------------------
 
@@ -81,7 +44,9 @@ function askPage(): void {
     { log, form, input, send, pane },
     {
       call,
+      ask: asker(() => staff.token),
       lead: "Here the bot also reads internal articles. They are stamped, so you can tell what must not go to a customer.",
+      feedback: false,
       examples: ["Can I approve a refund 45 days after the charge?", "How much discount may I give?", "Is a desktop app planned?"],
       onPane: (open) => frame.classList.toggle("wide", open),
     },
@@ -135,17 +100,20 @@ const OUTCOMES: [string, string, string][] = [
   ["unavailable", "model unavailable", "gap"],
 ];
 
-async function conversationsPage(unanswered = false): Promise<void> {
-  const data = await call<{ totals: Record<string, number>; conversations: Listed[] }>("GET", `/api/desk/conversations?unanswered=${unanswered}`);
-  const all = Object.values(data.totals).reduce((a, b) => a + b, 0);
-  if (!all) {
-    page("Conversations", el("p", "empty", "No customer has asked anything yet."));
-    return;
-  }
+// Only what a customer said or did. Somebody who leaves after an answer may be helped or may have given up.
+const ENDINGS: [string, string, string][] = [
+  ["said_yes", "said it answered the question", "pen"],
+  ["left_after_answer", "left after an answer without a word", "mid"],
+  ["passed_on", "passed to a person", "ink"],
+  ["said_no", "said it did not help", "gap"],
+  ["left_without_answer", "left without an answer", "none"],
+];
+
+function shares(kinds: [string, string, string][], numbers: Record<string, number>): HTMLElement[] {
   const bar = el("div", "bar");
   const key = el("ul", "bar-key");
-  for (const [name, label, tone] of OUTCOMES) {
-    const n = data.totals[name] ?? 0;
+  for (const [name, label, tone] of kinds) {
+    const n = numbers[name] ?? 0;
     if (!n) continue;
     const part = el("span", tone);
     part.style.flexGrow = String(n);
@@ -153,6 +121,16 @@ async function conversationsPage(unanswered = false): Promise<void> {
     key.append(el("li", tone, el("strong", "", n.toLocaleString("en-US")), ` ${label}`));
   }
   bar.setAttribute("aria-hidden", "true");
+  return [bar, key];
+}
+
+async function conversationsPage(unanswered = false): Promise<void> {
+  const data = await call<{ totals: Record<string, number>; endings: Record<string, number>; conversations: Listed[] }>("GET", `/api/desk/conversations?unanswered=${unanswered}`);
+  const all = Object.values(data.totals).reduce((a, b) => a + b, 0);
+  if (!all) {
+    page("Conversations", el("p", "empty", "No customer has asked anything yet."));
+    return;
+  }
   const filter = el("label", "check");
   const box = el("input");
   box.type = "checkbox";
@@ -170,19 +148,20 @@ async function conversationsPage(unanswered = false): Promise<void> {
     });
     rows.append(row);
   }
-  page(`${(data.totals["answer"] ?? 0).toLocaleString("en-US")} of ${count(all, "customer question")} answered from the articles`, bar, key, filter, rows);
+  page(`${(data.totals["answer"] ?? 0).toLocaleString("en-US")} of ${count(all, "customer question")} answered from the articles`, ...shares(OUTCOMES, data.totals),
+    el("h2", "", "How the conversations ended"), ...shares(ENDINGS, data.endings), filter, rows);
 }
 
 async function transcript(ref: string): Promise<HTMLElement> {
   const turns = await call<Turn[]>("GET", `/api/desk/conversations/${ref}`);
   const list = el("dl", "transcript");
   for (const turn of turns) {
-    const { reply, trace } = turn;
+    const { reply } = turn;
     const said = reply.kind === "answer" ? reply.sentences.map((s) => s.text).join(" ") : reply.message;
     const answer = el("dd", "", said);
-    if (turn.standalone !== turn.question) answer.prepend(el("p", "note", `Searched as: ${turn.standalone}`));
     if (reply.kind === "answer") answer.append(el("p", "note", `From: ${[...new Set(reply.sources.map((s) => s.title))].join(", ")}`));
-    for (const [text, why] of trace.withheld ?? []) answer.append(el("p", "withheld", text ? el("s", "", text) : "", ` Left out: ${why}.`));
+    if (turn.helpful !== null) answer.append(el("p", "note", turn.helpful ? "The customer said this answered the question." : "The customer said this did not help."));
+    answer.append(explained(turn));
     list.append(el("dt", "", turn.question), answer);
   }
   return list;
@@ -213,12 +192,6 @@ async function gapsPage(): Promise<void> {
   page("What customers asked and the articles don't cover", el("p", "intro", "The number is how many conversations raised the subject."), list);
 }
 
-function draft(topic: string): Opened {
-  const name = topic.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
-  const today = new Date().toISOString().slice(0, 10);
-  return { id: name || "new-article", source: `---\ntitle: ${JSON.stringify(topic.replace(/\?$/, ""))}\ncategory: general\naudience: public\nupdated: ${today}\n---\n\n`, format: "md", version: 0, flags: [] };
-}
-
 function side(s: Side, lost: boolean): HTMLElement {
   const at = s.text.toLowerCase().indexOf(s.says.toLowerCase());
   const words = el("blockquote", "", ...(at < 0 ? [s.text] : [s.text.slice(0, at), el(lost ? "s" : "mark", "", s.text.slice(at, at + s.says.length)), s.text.slice(at + s.says.length)]));
@@ -242,15 +215,24 @@ function drawConflicts(conflicts: Conflict[], note?: HTMLElement): void {
     const { newer, older } = conflict;
     const actions = el("div", "actions");
     actions.append(
-      button("Edit the older article", "option", () => void go("articles", older.article)),
+      button("Correct the older article", "option", () => void attempt(actions, async () => {
+        const opened = await call<Opened>("GET", `/api/desk/articles/${older.article}`);
+        const fixed = opened.source.replace(older.text, older.text.replace(older.says, newer.says));
+        editor(opened, fixed === opened.source ? undefined : fixed);
+      })),
       button("Retire the older article", "option", () => {
         if (actions.querySelector(".confirm")) return;
         const ask = el("p", "confirm", `“${older.title}” will no longer be found or shown. `, button("Retire it", "primary", () => void attempt(actions, async () => {
-          await call("DELETE", `/api/desk/articles/${older.article}`);
-          drawConflicts(await call<Conflict[]>("GET", "/api/desk/conflicts"), told(`“${older.title}” is retired.`));
+          const note = await retire(older.article, older.title, () => void conflictsPage());
+          drawConflicts(await call<Conflict[]>("GET", "/api/desk/conflicts"), note);
           void counts();
         })), button("Keep it", "quiet", () => ask.remove()));
         actions.append(ask);
+        void attempt(ask, async () => {
+          const opened = await call<Opened>("GET", `/api/desk/articles/${older.article}`);
+          const { headline } = trialResult(await call("POST", `/api/desk/articles/${older.article}/trial`, { source: null, version: opened.version }), older.article);
+          ask.insertBefore(el("strong", "", `${headline}. `), ask.querySelector("button"));
+        });
       }),
       button("Not a contradiction", "quiet", () => void attempt(actions, async () => {
         const left = await call<Conflict[]>("POST", "/api/desk/conflicts/dismiss", { key: conflict.key });
@@ -306,6 +288,7 @@ async function articlesPage(open?: string): Promise<void> {
   sort.addEventListener("change", draw);
   const head = el("tr", "", el("th", "", "Title"), el("th", "", "Category"), el("th", "", "Updated"), el("th", "number", "Used in answers"));
   const tools = el("div", "tools", search, sort, button("New article", "option", () => editor(draft("New article"))));
+  tools.append(button("Bring in pages or files", "option", () => void go("import")));
   tools.append(button("Read the folder again", "quiet", () => void attempt(tools, async () => {
     const report = await call<{ summary: string; failed: Record<string, string> }>("POST", "/api/desk/import");
     await articlesPage();
@@ -315,76 +298,6 @@ async function articlesPage(open?: string): Promise<void> {
   })));
   draw();
   page(count(rows.length, "article"), tools, el("div", "scroll", el("table", "list", el("thead", "", head), body)));
-}
-
-function editor(opened: Opened): void {
-  const isNew = opened.version === 0;
-  let version = opened.version;
-  let before = opened.source;
-  const source = el("textarea", "editor-text");
-  source.value = opened.source;
-  source.spellcheck = true;
-  source.id = "source-text";
-  const name = el("input");
-  name.value = opened.id;
-  name.id = "article-id";
-  name.maxLength = 100;
-  const paper = el("div", "paper");
-  const notes = el("div", "editor-notes");
-  const url = (): string => `/api/desk/articles/${encodeURIComponent(isNew && version === 0 ? name.value.trim() : opened.id)}`;
-  const body = (): object => ({ source: source.value, format: opened.format, version });
-  const show = (article: Article, flags: string[]): void => {
-    paper.replaceChildren(articlePage(article));
-    notes.replaceChildren(...flags.map((f) => el("p", "notice", f)));
-  };
-  let round = 0;
-  const preview = async (): Promise<void> => {
-    const mine = ++round;
-    try {
-      const shown = await call<{ article: Article; flags: string[] }>("POST", `${url()}/preview`, body());
-      if (mine === round) show(shown.article, shown.flags);
-    } catch (error) {
-      if (mine === round) notes.replaceChildren(el("p", "problem", (error as Error).message));
-    }
-  };
-  let timer = 0;
-  source.addEventListener("input", () => {
-    save.disabled = source.value === before;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => void preview(), 400);
-  });
-  const save = button("Save the article", "primary", () => void attempt(bar, async () => {
-    window.clearTimeout(timer);
-    round += 1;
-    save.disabled = true;
-    try {
-      const done = await call<{ article: Article; flags: string[]; conflicts: Conflict[] }>("PUT", url(), body());
-      version = done.article.version;
-      before = (await call<Opened>("GET", `/api/desk/articles/${done.article.id}`)).source;
-      source.value = before;
-      name.disabled = true;
-      show(done.article, done.flags);
-      const clash = done.conflicts.map((c) => (c.newer.article === done.article.id ? c.older.title : c.newer.title));
-      notes.prepend(told("Saved. The next answer uses this text."), ...(clash.length ? [el("p", "notice", `It contradicts: ${[...new Set(clash)].join(", ")}.`)] : []));
-      void counts();
-    } catch (error) {
-      save.disabled = false;
-      throw error;
-    }
-  }));
-  save.disabled = !isNew;
-  const bar = el("div", "actions", save, button("Back to all articles", "quiet", () => void go("articles")));
-  const label = el("label", "", "Text, with its title, audience and date at the top");
-  label.htmlFor = "source-text";
-  const left = el("div", "editor-side");
-  if (isNew) {
-    const field = el("label", "", "Short name for the address, such as gift-cards");
-    field.htmlFor = "article-id";
-    left.append(field, name);
-  }
-  left.append(label, source, bar);
-  page(isNew ? "New article" : "Edit an article", el("div", "editor", left, el("div", "editor-side", el("p", "note", "What readers and the bot see"), notes, paper)));
-  void preview();
 }
 
 interface Results {
@@ -443,6 +356,8 @@ const PAGES: Record<string, { label: string; admin: boolean; show: (detail?: str
   gaps: { label: "Content gaps", admin: true, show: gapsPage },
   conflicts: { label: "Contradictions", admin: true, show: conflictsPage },
   articles: { label: "Articles", admin: true, show: articlesPage },
+  checks: { label: "Tests", admin: true, show: () => checksPage() },
+  import: { label: "", admin: true, show: importPage },
   quality: { label: "Answer quality", admin: true, show: qualityPage },
 };
 
@@ -459,11 +374,11 @@ async function go(name: string, detail?: string): Promise<void> {
 }
 
 async function open(): Promise<void> {
-  if (!me) return;
+  if (!staff.me) return;
   const [name = "", detail] = location.hash.slice(1).split("/");
-  const wanted = PAGES[name] && (me.role === "admin" || !PAGES[name].admin) ? name : "ask";
+  const wanted = PAGES[name] && (staff.me.role === "admin" || !PAGES[name].admin) ? name : "ask";
   current = wanted;
-  document.querySelectorAll<HTMLElement>("#nav button").forEach((b) => (b.dataset["page"] === wanted ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  document.querySelectorAll<HTMLElement>("#nav button").forEach((b) => (b.dataset["page"] === (wanted === "import" ? "articles" : wanted) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   main.scrollTop = 0;
   try {
     await PAGES[wanted]?.show(detail);
@@ -475,14 +390,14 @@ async function open(): Promise<void> {
 
 /** Numbers next to the pages where work is waiting. */
 async function counts(): Promise<void> {
-  if (!me) return;
+  if (!staff.me) return;
   const put = (name: string, n: number): void => {
     const place = document.querySelector(`#nav [data-page="${name}"] .waiting-count`);
     if (place) place.textContent = n ? String(n) : "";
   };
   try {
     put("tickets", (await call<Ticket[]>("GET", "/api/desk/tickets")).filter((t) => t.status === "open").length);
-    if (me.role === "admin") {
+    if (staff.me.role === "admin") {
       put("conflicts", (await call<Conflict[]>("GET", "/api/desk/conflicts")).length);
       put("gaps", (await call<Gap[]>("GET", "/api/desk/gaps")).length);
     }
@@ -493,7 +408,7 @@ async function counts(): Promise<void> {
 
 function signIn(message = ""): void {
   keep(null);
-  me = null;
+  staff.me = null;
   document.body.classList.remove("signed-in");
   const input = el("input");
   input.type = "password";
@@ -521,26 +436,26 @@ function signIn(message = ""): void {
 async function enter(value: string, problem?: HTMLElement): Promise<void> {
   keep(value);
   try {
-    me = await call<Me>("GET", "/api/desk/me");
+    staff.me = await call<Me>("GET", "/api/desk/me");
   } catch (error) {
     keep(null);
     if (problem) problem.textContent = (error as Error).message;
     else signIn();
     return;
   }
-  document.title = `${me.brand} help desk`;
-  get("desk-brand").textContent = me.brand;
+  document.title = `${staff.me.brand} help desk`;
+  get("desk-brand").textContent = staff.me.brand;
   const nav = get("nav");
   nav.replaceChildren();
   for (const [name, { label, admin }] of Object.entries(PAGES)) {
-    if (admin && me.role !== "admin") continue;
+    if (!label || (admin && staff.me.role !== "admin")) continue;
     const link = button(label, "", () => void go(name));
     link.dataset["page"] = name;
     link.append(el("span", "waiting-count"));
     nav.append(link);
   }
-  const model = me.model === "offline" ? "No AI model connected. Answers are picked sentences." : `Model: ${me.model.split(":").pop() ?? ""}`;
-  get("status").textContent = `Signed in as ${me.role === "admin" ? "administrator" : "agent"}. ${model}`;
+  const model = staff.me.model === "offline" ? "No AI model connected. Answers are picked sentences." : `Model: ${staff.me.model.split(":").pop() ?? ""}`;
+  get("status").textContent = `Signed in as ${staff.me.role === "admin" ? "administrator" : "agent"}. ${model}`;
   document.body.classList.add("signed-in");
   await open();
   void counts();
@@ -549,11 +464,7 @@ async function enter(value: string, problem?: HTMLElement): Promise<void> {
 window.addEventListener("hashchange", () => void open());
 get("sign-out").addEventListener("click", () => signIn());
 
-let stored: string | null = null;
-try {
-  stored = sessionStorage.getItem(KEY);
-} catch {
-  // No storage: sign in again.
-}
+Object.assign(desk, { go: (name: string, detail?: string) => void go(name, detail), signIn, counts: () => void counts() });
+const stored = kept();
 if (stored) void enter(stored);
 else signIn();

@@ -6,20 +6,47 @@
 <link rel="icon" href="data:,">
 <title>Rosterwren: shift schedules for small teams</title>
 <style>
-  body { margin: 0; font: 17px/1.6 system-ui, sans-serif; color: #1b2430; background: #f7f9f8; }
-  main { max-width: 680px; margin: 0 auto; padding: 12vh 24px 40vh; }
-  h1 { font-size: 40px; line-height: 1.15; margin: 0 0 16px; text-wrap: balance; }
-  p { margin: 0 0 16px; }
-  small { color: #55626b; }
+  :root { --green: #0b6e4f; --ink: #17241f; --quiet: #586760; --line: #d5dfda; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.55 system-ui, sans-serif; color: var(--ink); background: #fff; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; max-width: 1120px; margin: 0 auto; padding: 20px 28px; }
+  header strong { margin-right: auto; font-size: 20px; letter-spacing: -.02em; }
+  header a { color: var(--ink); text-decoration: none; }
+  header a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  main { max-width: 1120px; margin: 0 auto; padding: 56px 28px 120px; }
+  h1 { max-width: 15ch; margin: 0 0 18px; font-size: clamp(36px, 5vw, 58px); font-weight: 700; line-height: 1.04; letter-spacing: -.035em; text-wrap: balance; }
+  p { max-width: 54ch; margin: 0 0 40px; }
+  .week { overflow-x: auto; }
+  table { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+  th { padding: 0 8px 10px 0; font-weight: 600; text-align: left; }
+  td, tbody th { height: 52px; padding: 0 8px 0 0; border-top: 1px solid var(--line); }
+  tbody th { padding-bottom: 0; }
+  td span { display: block; padding: 5px 10px; border-left: 4px solid var(--green); background: #e6f1ec; }
+  td .open { border-left-style: dashed; background: none; color: var(--green); font-weight: 600; }
+  small { display: block; max-width: 70ch; margin-top: 36px; color: var(--quiet); font-size: 14px; }
 </style>
 </head>
 <body>
+<header>
+  <strong>Rosterwren</strong>
+  <a href="/help/">New in Rosterwren</a>
+</header>
 <main>
-  <h1>The week's shifts, sorted before Thursday</h1>
+  <h1>The week’s shifts, sorted before Thursday</h1>
   <p>Rosterwren plans shifts, swaps and timesheets for cafés, clinics and shops with up to 250 people.</p>
-  <p>Questions? Use the help button in the corner.</p>
+  <div class="week">
+    <table>
+      <thead><tr><th style="width: 100px"></th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr></thead>
+      <tbody>
+        <tr><th>Amara</th><td><span>7–15</span></td><td><span>7–15</span></td><td></td><td><span>7–15</span></td><td><span>7–15</span></td><td></td></tr>
+        <tr><th>Tomás</th><td></td><td><span>11–19</span></td><td><span>11–19</span></td><td></td><td><span>11–19</span></td><td><span>9–17</span></td></tr>
+        <tr><th>Ines</th><td><span>11–19</span></td><td></td><td><span>7–15</span></td><td><span>11–19</span></td><td></td><td><span class="open">Open, 2 asked</span></td></tr>
+      </tbody>
+    </table>
+  </div>
   <small>Rosterwren is an invented company. This page stands in for a client's website and shows the chat window embedded with one script tag.</small>
 </main>
-<script src="http://127.0.0.1:8210/widget.js" async></script>
+<script src="http://127.0.0.1:8210/widget.js" data-color="#0b6e4f" data-greeting="Hi! Ask about shifts, timesheets or your bill."
+  data-questions="How do I copy last week's schedule? | Can I trade a shift with a colleague? | How long do I have to get a refund on a monthly plan?" async></script>
 </body>
 </html>

@@ -21,6 +21,12 @@
 @keyframes wait { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 .reply { display: grid; gap: 12px; }
 .answer { line-height: 1.6; }
+.sentence { animation: appear .3s ease-out both; animation-delay: calc(var(--n, 0) * .12s); }
+@keyframes appear { from { opacity: 0; } }
+.rating { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; color: var(--muted); font-size: 14px; }
+.rating > span { margin-right: 4px; }
+.rating button:not(.option):not(.primary) { color: var(--pen); font-weight: 600; }
+.rating.rated { display: grid; gap: 10px; }
 .sentence.on { background: var(--marker); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 2px 0; }
 .cite { min-width: 22px; height: 22px; padding: 0 5px; border: 0; border-radius: 3px; background: var(--marker); font-size: 13px; font-weight: 650; line-height: 22px; font-variant-numeric: tabular-nums; vertical-align: baseline; }
 .cite:hover, .sentence.on .cite { background: var(--ink); color: var(--marker); }
@@ -47,4 +53,4 @@ body > .chat, body > .source { height: 100vh; height: 100dvh; }
   body.wide > .chat { display: none; }
   body > .source { padding: 12px 18px 40px; border-left: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .waiting::after { animation: none; content: "..."; } }
+@media (prefers-reduced-motion: reduce) { .sentence { animation: none; } .waiting::after { animation: none; content: "..."; } }

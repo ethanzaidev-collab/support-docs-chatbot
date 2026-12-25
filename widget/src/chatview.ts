@@ -1,7 +1,7 @@
 // The conversation: questions, checked answers with their sources, and the way to a person.
 // Used in the chat window on a client's website and, signed in, on the staff pages.
 
-import { type Article, type Call, Problem, type Reply, type Source } from "./api";
+import { type Article, type Ask, type Call, Problem, type Reply, type Source, type Step } from "./api";
 import { articlePage, internalStamp, showMark } from "./article";
 import { button, el } from "./dom";
 
@@ -15,9 +15,18 @@ export interface ChatParts {
 
 export interface ChatOptions {
   call: Call;
+  ask: Ask;
+  feedback?: boolean; // whether to ask the customer if the answer helped
   lead: string;
   examples: string[];
   onPane?: (open: boolean) => void;
+}
+
+function doing(step: Step): string {
+  if (step.step === "search") return "Searching the help articles";
+  if (step.step === "again") return "Something in the answer did not match the article. Trying once more";
+  const [first = "the articles", ...others] = step.titles;
+  return `Reading “${first}”${others.length ? ` and ${others.length} more` : ""}`;
 }
 
 export class ChatView {
@@ -88,11 +97,12 @@ export class ChatView {
     this.setBusy(true);
     const round = this.round;
     this.ui.log.querySelector(".welcome")?.remove();
+    this.ui.log.querySelectorAll(".rating").forEach((n) => n.remove());
     this.ui.log.querySelectorAll(".options button").forEach((b) => ((b as HTMLButtonElement).disabled = true));
     this.add(el("p", "mine", message));
-    const waiting = this.add(el("p", "waiting", "Reading the help articles"));
+    const waiting = this.add(el("p", "waiting", "Searching the help articles"));
     try {
-      const result = await this.options.call<{ conversation: string; reply: Reply }>("POST", "/api/chat", { message, conversation: this.conversation });
+      const result = await this.options.ask({ message, conversation: this.conversation }, (step) => { if (round === this.round) waiting.textContent = doing(step); });
       if (round !== this.round) return;
       this.conversation = result.conversation;
       waiting.remove();
@@ -124,13 +134,15 @@ export class ChatView {
       }
     }
     if (reply.handoff) box.append(this.handoff());
+    else if (reply.kind === "answer" && this.options.feedback !== false) box.append(this.rating());
     this.add(box);
   }
 
   private answer(box: HTMLElement, reply: Extract<Reply, { kind: "answer" }>): void {
     const text = el("p", "answer");
-    for (const sentence of reply.sentences) {
+    for (const [n, sentence] of reply.sentences.entries()) {
       const part = el("span", "sentence", sentence.text);
+      part.style.setProperty("--n", String(n)); // they appear one after the other
       for (const cite of sentence.cites) {
         const source = reply.sources.find((s) => s.n === cite.source);
         if (!source) continue;
@@ -154,6 +166,24 @@ export class ChatView {
     }
     box.append(list);
     if (reply.handoff) box.append(el("p", "note", "Part of the answer could not be confirmed, so it was left out."));
+  }
+
+  private rating(): HTMLElement {
+    const box = el("div", "rating", el("span", "", "Did that answer your question?"));
+    const say = (helpful: boolean) => async (): Promise<void> => {
+      box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      try {
+        await this.options.call("POST", "/api/feedback", { conversation: this.conversation, helpful });
+      } catch {
+        // Not worth an error message: the customer has done us a favor.
+      }
+      if (helpful) box.replaceChildren(el("span", "", "Good to hear. Thank you."));
+      else box.replaceChildren(el("span", "", "Sorry about that. Ask in other words, or let a person help."), this.handoff());
+      box.classList.add("rated");
+      this.ui.log.scrollTop = this.ui.log.scrollHeight;
+    };
+    box.append(button("Yes", "quiet", () => void say(true)()), button("No", "quiet", () => void say(false)()));
+    return box;
   }
 
   /** Ask for an address first: a person can only answer if they know where to. */

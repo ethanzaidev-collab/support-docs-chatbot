@@ -206,6 +206,12 @@ def test_checks_are_kept_run_and_removed(client):
     assert client.post(f"/api/desk/checks/{made['id']}/run", headers=HEAD).status_code == 404
 
 
+def test_checks_stay_in_the_order_they_were_added(client):
+    for n in range(12):  # all within a second
+        add(client, question=f"question {n}")
+    assert [c["question"] for c in client.get("/api/desk/checks", headers=HEAD).json()] == [f"question {n}" for n in range(12)]
+
+
 def test_a_check_as_a_customer_does_not_see_internal_text(client):
     [customer, agent] = [
         add(client, question="allow a refund after 60 days?", viewer=v, expect="answer", says=["60 days"])[-1]

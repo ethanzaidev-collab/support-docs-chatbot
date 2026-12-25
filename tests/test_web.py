@@ -123,6 +123,7 @@ def test_every_setting_is_in_the_example_file():
 def test_the_demo_website_follows_the_port_of_the_app():
     """It used to name port 8210 whatever PORT said, and the chat button never appeared."""
     import threading
+    import urllib.error
     import urllib.request
 
     from supportbot.__main__ import demo_site
@@ -131,7 +132,11 @@ def test_the_demo_website_follows_the_port_of_the_app():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         page = urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/").read().decode()
+        offers = urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/help/").read().decode()
+        with pytest.raises(urllib.error.HTTPError, match="404"):
+            urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/../supportbot/__main__.py")
     finally:
         server.shutdown()
         server.server_close()
     assert 'src="http://127.0.0.1:9999/widget.js"' in page and "8210" not in page
+    assert 'href="referrals.html"' in offers  # something for "Bring in pages or files" to read

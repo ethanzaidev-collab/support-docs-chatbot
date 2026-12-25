@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+import socket
 from dataclasses import replace
 
 import pytest
@@ -38,6 +39,17 @@ def client(request, tmp_path_factory):
     drop(store)
 
 
+CHECK = {"question": "How long do refunds take?", "viewer": "customer", "expect": "answer", "article": "", "says": []}
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    def unknown(*_, **__):
+        raise socket.gaierror("not in a test")
+
+    monkeypatch.setattr("supportbot.crawl.socket.getaddrinfo", unknown)
+
+
 def bodies(text: str) -> list[tuple[str, str, dict]]:
     article = "---\ntitle: T\nupdated: 2026-01-01\n---\nText.\n"
     return [
@@ -55,6 +67,17 @@ def bodies(text: str) -> list[tuple[str, str, dict]]:
         ("PUT", "/api/desk/articles/page", {"source": f"<title>T{text}</title><p style='{text}'>{text}", "format": "html", "version": 0}),
         ("POST", "/api/desk/articles/new/preview", {"source": article + text, "version": 0, "format": "html"}),
         ("POST", "/api/desk/articles/new/preview", {"source": article, "version": 0, "format": text}),
+        ("POST", "/api/chat/stream", {"message": f"refund {text}"}),
+        ("POST", "/api/feedback", {"conversation": text, "helpful": True}),
+        ("POST", "/api/desk/articles/refunds/trial", {"source": article + text, "version": 1}),
+        ("POST", "/api/desk/articles/refunds/trial", {"source": text, "version": 1}),
+        ("POST", "/api/desk/checks", {**CHECK, "question": text}),
+        ("POST", "/api/desk/checks", {**CHECK, "says": [text]}),
+        ("POST", "/api/desk/checks", {**CHECK, "article": text}),
+        ("POST", "/api/desk/checks", {**CHECK, "expect": text}),
+        ("POST", "/api/desk/read/site", {"url": text}),
+        ("POST", "/api/desk/read/site", {"url": f"https://shop.example/{text}"}),
+        ("POST", "/api/desk/read/site", {"url": f"https://{text}/"}),
     ]
 
 
@@ -63,13 +86,29 @@ def test_no_string_in_a_body_breaks_the_server(client, text):
     for method, path, body in bodies(text):
         answer = client.request(method, path, content=json.dumps(body), headers={"Content-Type": "application/json"})
         assert answer.status_code < 500, (method, path, body)
-        answer.json()
+        for line in answer.text.splitlines() if path.endswith("/stream") else [answer.text]:
+            json.loads(line)
+    for saved in client.get("/api/desk/checks").json():  # what was accepted can be run and removed as well
+        assert client.post(f"/api/desk/checks/{saved['id']}/run").status_code == 200, saved
+        assert client.delete(f"/api/desk/checks/{saved['id']}").status_code == 200
+
+
+@pytest.mark.parametrize("text", STRINGS, ids=[json.dumps(s) for s in STRINGS])
+def test_no_string_as_a_file_breaks_the_server(client, text):
+    raw = text.encode("utf-8", "surrogatepass")
+    for name in ("a.md", "a.html", "a.txt", "a.docx", "a.pdf", text):
+        for body in (raw, b"<title>T</title><p>" + raw, b"# T\n\n" + raw, b"PK\x03\x04" + raw, b"%PDF-1.7\n" + raw):
+            answer = client.post("/api/desk/read/file", params={"name": name.encode("utf-8", "surrogatepass")}, content=body)
+            assert answer.status_code < 500, (name, body)
+            answer.json()
 
 
 @pytest.mark.parametrize("text", ["%00", "%ed%a0%80", "%ff", "%0a", "%25", "..%2f..%2f.env", "%27%20OR%201=1", "%E2%80%AE", "a" * 3000])
 def test_no_string_in_an_address_breaks_the_server(client, text):
     for method, path in [("GET", "/api/articles/{}"), ("GET", "/api/desk/articles/{}"), ("DELETE", "/api/desk/articles/{}"),
                          ("GET", "/api/desk/conversations/{}"), ("POST", "/api/desk/tickets/{}/send"), ("GET", "/{}"),
+                         ("GET", "/api/desk/articles/{}/versions/1"), ("GET", "/api/desk/articles/refunds/versions/{}"),
+                         ("DELETE", "/api/desk/checks/{}"), ("POST", "/api/desk/checks/{}/run"), ("POST", "/api/desk/read/file?name={}"),
                          ("GET", "/api/desk/conversations?unanswered={}")]:  # fmt: skip
         assert 400 <= client.request(method, path.format(text)).status_code < 500, (method, path)
 
