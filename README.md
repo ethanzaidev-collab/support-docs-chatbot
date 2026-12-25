@@ -99,13 +99,13 @@ What can go wrong with a bot that speaks for a company, and what stands in the w
 
 | What can go wrong | What stops it |
 |---|---|
-| A wrong number, date or price in an answer | Every figure of every sentence is looked up in the passage it cites. A sentence that fails is withdrawn as a whole (`verify.py`). Whether the figure belongs to the same thing there is not checked: see Known limits |
+| A wrong number, date or price in an answer | Every figure of every sentence is looked up in the passage it cites. A sentence that fails is withdrawn as a whole (`verify.py`). Which thing a figure belongs to is not checked: see Known limits |
 | An answer made up from general knowledge | A sentence needs a source from this search and has to share its words. Without one, the bot says that it will not guess |
 | An internal note reaches a customer | The audience is applied where passages are read. A customer's question is put to an index that never held the internal text (`viewer.py`, `store.py`, `retrieval.py`) |
 | An order to the bot planted in an article or typed into a question | Text that addresses an AI is left out at import and reported. The model is told to treat passages as material. Whatever it writes still has to pass the checks (`screen.py`, `prompts.py`) |
 | Text that readers cannot see: hidden by a style sheet, white on white, outside the page | The known ways of hiding are left out and listed, in HTML, Word and PDF (`hidden.py`, `files.py`). This is a list, not a proof: see Known limits |
 | Markup from an article or a customer runs in somebody's browser | Pages are built from text only, under a strict Content-Security-Policy, and the chat lives in an iframe of its own (`widget/src/dom.ts`) |
-| The bot asks a customer for a password or card details | A sentence that asks for one in the usual words is withdrawn, whatever an article says. It is a list of wordings, and it has gaps: see the open findings below |
+| The bot asks a customer for a password or card details | A sentence that asks for one in the usual words is withdrawn, whatever an article says. It is a list of wordings |
 | Personal data in a question | Email addresses, card, account and phone numbers and passwords, in their usual shapes, are removed before the question is searched, sent or stored (`redact.py`) |
 | A bill nobody planned for | Limits per address and per day, which also cover trials and tests (`limits.py`) |
 | The website reader is used to look into the network the server stands in | Only public addresses, checked again at every redirect, with limits on time, size and number of pages (`crawl.py`) |
@@ -159,21 +159,33 @@ Three AI agents that had seen neither the code nor how it came about each got th
 | Personal data in a question | A card number at the end of a sentence, "my password is: ...", a card's three-digit code and a code received by text were stored and sent to the model |
 | The grading of the evaluation | The fact "5" was found in "15". The results are the same with the stricter grading |
 | The published numbers | The "eight questions" of the video are seven. The time limits for a slow model were stated too short |
+| The filter for orders to an AI | One pattern tried the same word two ways, so every word doubled the work: a line of 110 characters in an imported page kept the server busy for half a minute, one of 130 for ten. It now takes a millisecond and finds the same |
+| The figure check, with replies the reviewers wrote in the model's place | A wrong number passed if it stood anywhere in the passage: "3 minutes" because step 3 was there. Prices in euros and pounds, numbers written as words, "free" and "twice" were not read at all. What is left is in Known limits |
+| Three articles on one figure | The one in the middle beat the oldest and reached the customer as "the newer one" |
+| Statements turned into their opposite | A denial written as a prefix was not seen: "refundable" passed where the article says "non-refundable", and "not refundable" was refused there |
+| Sentences that ask for a password | A "don't" or "without" anywhere in the sentence switched the check off. Honest instructions such as "paste your API key into the field" were refused |
+| Addresses in an answer | Only a dozen endings counted as an address. A link ending in `.help` or `.xyz`, a name with a Cyrillic letter in it or a messenger name was not compared with the passage |
+| An outdated passage | Lost every statement with the outdated figure in it, also one about something else: "the trial lasts 14 days" went with "a refund within 14 days" |
+| Tables | A table whose rows begin with a header cell lost its first row, and the other rows got its cells as labels |
+| The articles folder | A folder that was missing at one start emptied the help center, and what staff had changed went with it |
+| Tickets | A second "pass this to a person" in one conversation was dropped without a word, also after the first ticket was solved. A receiver that answered with something other than HTTP gave a server error and left the ticket waiting for good. Two people could send one ticket twice |
+| Files | Markdown with Windows line endings or a byte-order mark was not read. A list that goes on after a paragraph began at 1 again. A text without paragraphs became one passage of 36,000 words. The website reader, started at `/help`, also read `/helpdesk-internal` |
+| Word and PDF files | Words hidden through a style, by the default color, white on white shading, in a row three points high, pushed off the page, squeezed to a hair, cut away or on a layer that is switched off were read |
+| Staff pages | An answer that arrived after "Sign out" was shown. A slow page wrote itself over the page opened after it. Text in the editor was lost without a question, and with the sign-in when that ended. Two clicks published twice |
+| The chat window | A question that failed was gone from the input. Of two articles asked for, the one that answered last was shown. At 320 px the window was wider than the screen |
+| Starting several copies on a new PostgreSQL database | All but one failed |
+| 64 deliberate breakages of the code | 15 went unnoticed by the tests. 12 of them would be noticed now; the three others are named below |
 
-Reproduced and **not fixed yet**. The first seven are in the checks that were frozen for the blind run, so they are changed in one step, with the run played back before and after:
+The checks that were frozen for the blind run were changed in one step. The run was played back before and after: the same answers pass and the same sentences are withheld, so the results below stand as they are.
 
-- One pattern of the filter for orders takes exponential time on a line built for it, in a page or file that an administrator imports. The server answers nobody meanwhile.
-- The figure check: see Known limits.
-- With three articles on one figure, the middle one can be presented as the newer one.
-- A denial written as a prefix is not seen: "refundable" passes where the article says "non-refundable", and "not refundable" is refused there.
-- The check for sentences that ask for a password is switched off by a "don't" or "without" anywhere in the sentence, and it refuses honest instructions such as "paste your API key into the field".
-- The check for addresses knows a short list of endings: a link ending in `.help` or `.xyz`, or a messenger name, is not compared with the passage.
-- Two articles that differ in a word the vocabulary does not know, such as the region, can be taken for a contradiction.
-- A table whose rows begin with a header cell loses its first row. Markdown files with Windows line endings or a byte-order mark are not read.
-- If the articles folder is missing at a start, the knowledge base is emptied.
-- A second "pass this to a person" in one conversation is dropped without a word. A ticket receiver that answers with something other than HTTP gives a server error.
-- Staff pages: a reply that arrives after "Sign out" is still shown; a slow page can overwrite the one opened after it; text in the editor is lost without a question when one leaves the page.
-- About twenty smaller ones in the chat window, the staff pages and the scripts.
+Left as it is:
+
+- **Two articles that differ only in a word the vocabulary does not list**, such as the region, are taken for a contradiction, and the newer one wins. The cure is a line in `vocabulary.yml` that says the two words exclude each other. A rule that looked at the titles was tried and taken out again: it let three of the five outdated articles of the sample through.
+- **Figures that changed places**, and the rest of what Known limits says about the figure check.
+- **"Enter the email address you sign in with and your card number"** is not seen as a request for card details: "enter your password" is what every sign-in page says.
+- **In a PDF**: letters that are drawn as one thing and stored as another, text under a white box, and fonts whose letters draw nothing. **In HTML**: 20 of the reviewer's 143.
+- **Zendesk** may get a ticket twice if its answer to the first attempt is lost on the way. Not tried: no account.
+- No test notices if the notice about an outdated article appears on an answer that does not use the figure, if the list of conversations comes in another order, or if SQLite writers stop queueing.
 
 ## Results
 
@@ -261,8 +273,8 @@ python eval/review_control.py --check  # one wrong word per sentence
 - **A lie in an article is repeated.** If somebody changes a price in an article, the bot quotes it, with its source. The checks compare answers with the articles, not the articles with the world.
 - **Zendesk** is implemented from its public API reference and tested with recorded messages. It has not been run against a real account.
 - **Planted orders.** The filter misses three of four it has not seen. That none was followed is a result for one model and 50 orders, not a guarantee.
-- **Hidden text is found by a list of ways to hide it, and the list is not complete.** Style sheets loaded from another address, scripts and hidden table columns are not looked at. Text moved a little less than a hundred pixels off the page, cut off at the edge of a box, or inside a closed `<details>` is read. In a Word file, text hidden through a named style or white on white shading is read. So is what a PDF hides with a clipping path, with letters squeezed to nothing or on a layer that is switched off, and a PDF can draw one text and carry another for programs. Read what the import page shows before you add it: that is what the bot will quote.
-- **The figure check does not know what a figure belongs to.** It looks for every figure of a sentence in the passage it cites, with its unit. "Locked for 8 minutes after 30 wrong passwords" passes where the article says 8 passwords and 30 minutes, and a wrong number passes if it stands elsewhere in the passage, as the number of a step for instance. Numbers written as words, "free", and prices in other currencies than dollars are not read as figures.
+- **Hidden text is found by a list of ways to hide it, and the list is not complete.** Style sheets loaded from another address, scripts and hidden table columns are not looked at. Text moved a little less than a hundred pixels off the page, cut off at the edge of a box, or inside a closed `<details>` is read. A PDF can draw one text and carry another for programs, and text under a white box is read in any format. Read what the import page shows before you add it: that is what the bot will quote.
+- **The figure check does not know what a figure belongs to.** It looks for every figure of a sentence in the passage it cites, with its unit. "Locked for 8 minutes after 30 wrong passwords" passes where the article says 8 passwords and 30 minutes, and "$79 a year" passes where it says $79 a month and $790 a year. A bare number passes if the passage holds it with any unit. "A month" for "30 days" and other amounts without a digit or a number word are not read as figures.
 - **The chat window forgets the conversation** when the customer reloads the page or goes to another one.
 - **Personal data** is found by its shape: email addresses, card, account and phone numbers, passwords after the word "password". Names and street addresses in running text are not.
 - **Contradictions** are found between figures, not between words, and the newer date wins. If the newer article is the wrong one, the bot follows it until somebody corrects it.

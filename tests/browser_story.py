@@ -462,7 +462,7 @@ def late_answers(story: Story) -> None:
     page.locator('#nav [data-page="conversations"]').click()
     page.wait_for_timeout(300)
     page.locator('#nav [data-page="tickets"]').click()
-    page.wait_for_function("/ticket/i.test(document.querySelector('#main > h1')?.textContent ?? '')")
+    page.locator("#main > h1", has_text=re.compile("ticket", re.I)).wait_for()
     tickets = page.locator("#main > h1").inner_text()
     check("the slow page was really held back", len(held) == 1)
     [route.continue_() for route in held]

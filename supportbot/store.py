@@ -468,9 +468,9 @@ class Store:
         with self._transaction(write=True) as run:
             return bool(
                 run(
-                    """UPDATE tickets SET delivery = ? WHERE id = ? AND delivery NOT LIKE 'sent%'
-                       AND (delivery NOT LIKE 'sending:%' OR delivery < ?) RETURNING id""",
-                    (f"sending:{now}", ticket_id, f"sending:{stale}"),
+                    """UPDATE tickets SET delivery = ? WHERE id = ? AND delivery NOT LIKE ?
+                       AND (delivery NOT LIKE ? OR delivery < ?) RETURNING id""",
+                    (f"sending:{now}", ticket_id, "sent%", "sending:%", f"sending:{stale}"),
                 )
             )
 
