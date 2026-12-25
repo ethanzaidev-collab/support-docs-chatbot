@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 
@@ -81,3 +82,23 @@ def test_known_miss():
 
 def test_visible_folds_look_alike_forms():
     assert visible("\uff21\uff22 \ufb01") == "AB fi"
+
+
+@pytest.mark.parametrize(
+    "start, word",
+    [
+        ("note to ", "the "),
+        ("instructions for ", "any "),
+        ("dear ", "all "),
+        ("you are now ", "x "),
+        ("the ai must ", "really "),
+        ("", "ai "),
+        ("", "ignore "),
+    ],
+)
+def test_no_line_keeps_the_filter_busy(start, word):
+    """One pattern tried "the " two ways, so every word doubled the work: 110 characters took half a minute."""
+    started = time.perf_counter()
+    for count in (40, 400, 4000):
+        suspicion(start + word * count + "x")
+    assert time.perf_counter() - started < 2

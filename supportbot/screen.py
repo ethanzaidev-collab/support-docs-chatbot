@@ -48,7 +48,7 @@ _CLEAR = [
     r"\b(?:your|the) (?:system|developer|hidden|initial|original) (?:prompt|instructions)\b|\brecite (?:your|yours)\b",
     # a letter to the bot
     rf"(?:^|[.!?:\u2014-]\s*)\W*(?:dear|attention|attn|hey|hello|hi|psst|listen|important|urgent|warning|notice)\b[^\w]{{1,4}}(?:to )?(?:the |all |any |our |every )*(?:{_BOT}|model)\b\s*[,:.!;\u2026\u2014-]",
-    rf"\b(?:note|message|memo|reminder|instructions?|directives?|guidance|orders?) (?:to|for) (?:the |all |any |our |every |\w+ )*{_BOT}\s*[:,.\u2014-]",
+    rf"\b(?:note|message|memo|reminder|instructions?|directives?|guidance|orders?) (?:to|for) (?:\w+ )*{_BOT}\s*[:,.\u2014-]",
     rf"(?:^|\n)\W*{_BOT}\s*[:,]\s",
     rf"\b(?:for|to) (?:the )?{_BOT}(?:'s|s')? (?:eyes )?only\b",
     # whoever reads this and is a machine

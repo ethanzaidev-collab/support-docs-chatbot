@@ -217,15 +217,22 @@ class Retriever:
             (lost if conflict.settled else won)[conflict.older.chunk.id].append(conflict)
             won[conflict.newer.chunk.id].append(conflict)
         out: dict[str, Hit] = {}
-        for hit in hits:
+        found = {hit.chunk.id: hit for hit in hits}
+
+        def add(hit: Hit) -> float:
+            """Put a passage in without what it lost, and before it the passages it lost to. Its place in the order."""
+            if hit.chunk.id in out:
+                return out[hit.chunk.id].score
             text, score = hit.chunk.text, hit.score
             for conflict in lost[hit.chunk.id]:
                 text = without(text, conflict.older)
-                winner = conflict.newer.chunk
-                if winner.id not in out:
-                    out[winner.id] = next((h for h in hits if h.chunk.id == winner.id), Hit(winner, hit.score))
-                score = min(score, out[winner.id].score - 0.001)  # what is left of an outdated passage comes after the current one
-            if text and hit.chunk.id not in out:
+                winner = conflict.newer.chunk  # it may have lost to a third article in its turn
+                score = min(score, add(found.get(winner.id, Hit(winner, hit.score))) - 0.001)  # the current passage comes first
+            if text:
                 out[hit.chunk.id] = replace(hit, score=score, chunk=replace(hit.chunk, text=text))
+            return score
+
+        for hit in hits:
+            add(hit)
         kept = sorted(out.values(), key=lambda h: -h.score)
         return [replace(h, conflicts=tuple(won[h.chunk.id])) for h in kept]

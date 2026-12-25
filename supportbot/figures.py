@@ -3,6 +3,9 @@
 A wrong number is the most expensive mistake a support bot can make, and the easiest one to catch. So
 every figure in an answer is read here and looked up in the passage the sentence cites. "14 days" is
 found in "14-day" and "fourteen days", but not in "14 seats", "14 business days" or "140 days".
+
+What this does not know is which thing a figure belongs to: "8 minutes after 30 wrong passwords" holds the
+same figures as "30 minutes after 8 wrong passwords".
 """
 
 from __future__ import annotations
@@ -30,7 +33,30 @@ _UNITS = {
 }  # fmt: skip
 _UNIT = "(?:" + "|".join(sorted((f"{v}" for v in _UNITS.values()), key=len, reverse=True)) + ")s?"
 _KIND_OF_DAY = r"(business|working)"
-_COUNT = rf"(?:{_NUMBER}|{'|'.join(sorted(_WORDS, key=len, reverse=True))})"
+_TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+_SPELLED = (  # "seventy-nine", "two hundred", "fourteen"
+    rf"(?:(?:{_TENS})[\s-](?:{'|'.join(_NAMES[:9])})|{'|'.join(sorted(_WORDS, key=len, reverse=True))})(?:\s(?:hundred|thousand))?"
+)
+_COUNT = rf"(?:{_NUMBER}|{_SPELLED})"
+_FREE = re.compile(
+    r"\b(?:is|are|was|were|be|it's|costs?|comes?|stays?|remains?|for) free\b(?! (?:to|from)\b)|\bfree of charge\b|\bcosts? nothing\b|"
+    r"\b(?:at|with|without) (?:no )?(?:extra |additional )?(?:cost|charge)\b|\bno (?:extra |additional )?(?:charge|fee)\b",
+    re.I,
+)
+_IS_FREE = re.compile(
+    r"\bfree\b|\$\s?0\b|\bno (?:extra |additional )?(?:charge|fee|cost)\b|\bnothing\b|\bwithout (?:extra |additional )?(?:charge|cost)",
+    re.I,
+)
+_CURRENCY = {
+    "\u20ac": "eur",
+    "euro": "eur",
+    "euros": "eur",
+    "eur": "eur",
+    "\u00a3": "gbp",
+    "gbp": "gbp",
+    "pounds sterling": "gbp",
+    "pound sterling": "gbp",
+}
 
 
 @dataclass(frozen=True)
@@ -45,10 +71,12 @@ class Figure:
 
 
 def _plain(number: str) -> str:
-    if number in _WORDS:
-        value = Decimal(_WORDS[number])
-    else:
+    if number[:1].isdigit():
         value = Decimal(number.replace(",", ""))
+    else:
+        value = Decimal(0)
+        for word in re.split(r"[\s-]+", number):
+            value = (value or 1) * _WORDS[word] if word in ("hundred", "thousand") else value + _WORDS[word]
     return format(value.normalize(), "f")
 
 
@@ -62,7 +90,8 @@ def _unit(word: str, qualifier: str | None) -> str:
 
 def figures(text: str) -> list[Figure]:
     """Every figure in the text, each read once by the most specific rule that fits it."""
-    rest = visible(text).lower().replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", " - ")
+    rest = re.sub(r"(?<=\d )may(?= [a-z])", "might", visible(text))  # "up to 10 may join" names no month
+    rest = rest.lower().replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", " - ")
     found: list[Figure] = []
 
     def take(pattern: str, make) -> None:
@@ -92,8 +121,13 @@ def figures(text: str) -> list[Figure]:
     take(r"\b([01]?\d|2[0-4]):([0-5]\d)\b", lambda m: Figure("time", f"{int(m[1]):02d}:{m[2]}", "", m[0]))
     take(rf"(?:us)?\$\s*({_NUMBER})|\b({_NUMBER})\s*(?:us )?(?:dollars?|usd)\b|\busd\s*({_NUMBER})",
          lambda m: Figure("money", _plain(m[1] or m[2] or m[3]), "", m[0]))  # fmt: skip
+    take(rf"\b({_SPELLED})\s+(?:us )?(?:dollars?|usd)\b", lambda m: Figure("money", _plain(m[1]), "", m[0]))
+    take(rf"([\u20ac\u00a3])\s*({_NUMBER})|\b({_NUMBER})\s*([\u20ac\u00a3]|(?:euros?|eur|pounds? sterling|gbp)\b)|\b(eur|gbp)\s*({_NUMBER})",
+         lambda m: Figure("money", _plain(m[2] or m[3] or m[6]), _CURRENCY[m[1] or m[4] or m[5]], m[0]))  # fmt: skip
     take(rf"\b({_NUMBER})\s*(?:cents?)\b", lambda m: Figure("money", _plain(str(Decimal(m[1].replace(",", "")) / 100)), "", m[0]))
     take(rf"\b({_COUNT})\s*(?:%|percent\b|per cent\b)", lambda m: Figure("percent", _plain(m[1]), "", m[0]))
+    take(rf"\b((?:{_TENS})[\s-](?:{'|'.join(_NAMES[:9])}))[\s-]+(?:{_KIND_OF_DAY}\s+)?({_UNIT})\b",
+         lambda m: Figure("amount", _plain(m[1]), _unit(m[3], m[2]), m[0]))  # "twenty-one days" is no range  # fmt: skip
     take(rf"\b({_COUNT})\s*(?:to|-|or|and)\s*({_COUNT})[\s-]+(?:{_KIND_OF_DAY}\s+)?({_UNIT})\b",
          lambda m: [Figure("amount", _plain(m[g]), _unit(m[4], m[3]), m[0]) for g in (1, 2)])  # fmt: skip
     take(rf"\b({_COUNT})(?:\s*-\s*|\s+)?(?:(?:calendar|full|consecutive|whole)\s+)?(?:{_KIND_OF_DAY}\s+)?({_UNIT})\b",
@@ -119,18 +153,39 @@ def _code(match: re.Match) -> Figure | list[Figure]:
     return Figure("number", ordinal[1], "", match[0]) if ordinal else Figure("code", match[0], "", match[0])
 
 
+def _under_a_heading(figure: Figure, source: str) -> bool:
+    """A table may keep the unit in its heading: "Requests per minute: 120" holds 120 minutes for nobody, but 120 a minute."""
+    for part in re.split(r"[;\n]", visible(source).lower()):
+        heading, colon, value = part.rpartition(":")
+        if colon and re.search(rf"\b{re.escape(figure.unit)}s?\b", heading) and any(f.value == figure.value for f in figures(value)):
+            return True
+    return False
+
+
+def _same_day(said: Figure, written: Figure) -> bool:
+    """ "March 3" is in "March 3, 2027", and so is "March 2027"."""
+    return all(not mine or mine == theirs for mine, theirs in zip(said.value.split("-"), written.value.split("-"), strict=True))
+
+
 def missing(sentence: str, source: str) -> list[str]:
     """The figures of a sentence that its source does not contain, as the sentence wrote them."""
-    have = {f.key() for f in figures(source)}
-    bare = {(f.value, f.unit) for f in figures(source) if f.kind in ("number", "amount")}
-    text = visible(source).lower()
+    found = figures(source)
+    have = {f.key() for f in found}
+    steps = re.sub(r"(?m)^\s*\d+\.\s", "", source)  # the number of a step measures nothing
+    bare = {f.value for f in figures(steps) if f.kind in ("number", "amount")}
     out = []
     for figure in figures(sentence):
         if figure.key() in have:
             continue
-        if figure.kind == "amount" and (figure.value, "") in bare and re.search(rf"\b{re.escape(figure.unit)}s?\b", text):
-            continue  # a table may keep the unit in its heading: "Requests per minute: 120"
-        if figure.kind == "number" and any(value == figure.value for value, _ in bare):
+        if figure.kind == "amount" and _under_a_heading(figure, source):
+            continue
+        if figure.kind == "number" and figure.value in bare:
             continue  # "the limit is 30" about a passage that says "30 days"
+        if figure.kind == "date" and any(f.kind == "date" and _same_day(figure, f) for f in found):
+            continue
         out.append(figure.shown.strip())
+    if (free := _FREE.search(sentence)) and not _IS_FREE.search(source):
+        out.append(free[0])
+    if (twice := re.search(r"\btwice\b", sentence, re.I)) and not re.search(r"\btwice\b|\btwo\b|\b2\b", source, re.I):
+        out.append(twice[0])
     return out

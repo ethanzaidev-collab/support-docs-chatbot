@@ -154,10 +154,14 @@ def without(passage: str, claim: Claim) -> str:
     A table row loses the one column, and goes when none is left.
     """
     wrong = {f.key() for f in figures(claim.says)}
+    about = set(terms(_bare(claim.text, figures(claim.text)))) - _SMALL
     kept = []
     for block in passage.split("\n"):
         every = statements(block)
-        parts = [p for p in every if p != claim.text and not wrong & {f.key() for f in figures(p)}]
+        # "The free trial lasts 14 days" stays when "a refund within 14 days" goes: it shares the figure and nothing else.
+        parts = [
+            p for p in every if p != claim.text and not (wrong & {f.key() for f in figures(p)} and about & set(terms(_bare(p, figures(p)))))
+        ]
         if parts == every:
             kept.append(block)
             continue

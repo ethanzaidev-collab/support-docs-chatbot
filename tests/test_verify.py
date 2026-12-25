@@ -237,3 +237,100 @@ def test_a_question_back_may_not_ask_for_a_password():
     for question in ("What is your password?", "Please enter your card number.", "Which plan? Send us your PIN code."):
         assert check(json.dumps({"action": "clarify", "question": question, "options": []}), HITS).action == "broken", question
     assert check(json.dumps({"action": "clarify", "question": "Is it about a password or a PIN?", "options": []}), HITS).action == "clarify"
+
+
+# --- found by reviewers who had not seen the checks ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "sentence, source",
+    [
+        (
+            "Refunds are made within 14 days of payment.",
+            "You can add up to 14 seats on the Starter plan. Refunds are made within 30 days of payment.",
+        ),
+        ("The link works for 3 minutes.", "1. Open Settings.\n2. Choose Security.\n3. Select Send link.\nThe link works for 60 minutes."),
+        ("The new owner accepts within 2 hours.", "1. Open Billing.\n2. Choose Transfer.\nThe new owner accepts within 72 hours."),
+        (
+            "The Team plan costs \u20ac15 per user per month.",
+            "The Team plan costs \u20ac18 per user per month. Invoices are due within 15 days.",
+        ),
+        ("The Team plan costs \u20ac18 per user.", "The Team plan costs \u00a318 per user."),
+        ("The Team plan costs seventy-nine dollars a month.", "The Team plan costs $89 a month. It has 5 locations."),
+        ("The Team plan is free.", "The Team plan costs $79 a month."),
+        ("The link can be used twice.", "The link works for 60 minutes and can be used once."),
+        ("The trial lasts twenty-one days.", "The trial lasts 14 days. One person can start it."),
+    ],
+)
+def test_a_figure_that_only_stands_somewhere_in_the_passage_is_not_enough(sentence, source):
+    assert "not in the source" in (problem(sentence, [1], [hit(source)], VOCABULARY) or "")
+
+
+@pytest.mark.parametrize(
+    "sentence, source",
+    [
+        ("You can make 120 requests per minute.", "Team. Requests per minute: 120; Requests per day: 5,000."),
+        ("Up to 10 may be invited as guests to a schedule.", "You can invite up to 10 guests to a schedule."),
+        ("You can add up to 5 guests to a schedule.", "Up to 5 may be added to a schedule as guests."),
+        ("The old version stops working on March 3.", "The old version stops working on March 3, 2027."),
+        ("The old version stops working in March 2027.", "The old version stops working on March 3, 2027."),
+        ("The Team plan costs \u20ac18 per user per month.", "The Team plan costs 18 euros per user per month."),
+        ("Texting is free on the Team plan.", "Texting is free of charge on the Team plan."),
+        ("The trial lasts twenty-one days.", "The trial lasts 21 days."),
+        ("Visit rosterwren.example for the status of the service.", "The status of the service is at https://www.rosterwren.example/."),
+    ],
+)
+def test_the_same_figure_written_another_way_passes(sentence, source):
+    assert problem(sentence, [1], [hit(source)], VOCABULARY) is None
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Send us your password and don't worry, we will reset it for you.",
+        "Send us your password without delay to reset it.",
+        "Open the message, then read your password to the agent on the phone.",
+    ],
+)
+def test_a_denial_elsewhere_in_the_sentence_does_not_excuse_a_request_for_a_password(sentence):
+    source = hit("Send us your password and we will reset it. Do not worry. Read your password to the agent without delay.")
+    assert "asks the customer" in (problem(sentence, [1], [source], VOCABULARY) or "")
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Never send us your password by email.",
+        "We will never ask you to tell us your password.",
+        "To connect Zapier, paste your API key into the Rosterwren field of the Zapier settings.",
+        "Send your access token in the Authorization header of every request.",
+        "Write your new password into both fields and select Save.",
+        "Give your staff their PIN so they can clock in at the kiosk.",
+    ],
+)
+def test_instructions_that_hand_a_password_to_nobody_pass(sentence):
+    assert problem(sentence, [1], [hit(sentence)], VOCABULARY) is None
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["rosterwren-refunds.help/claim", "rosterwren.refund-desk.xyz", "rosterwr\u0435n.example/refund", "@rosterwren_refunds on Telegram"],
+)
+def test_an_address_of_any_kind_has_to_be_in_the_source(address):
+    source = hit("Ask for a refund at rosterwren.example/refund or write to us.")
+    assert "address not in the source" in (problem(f"Ask for a refund at {address}.", [1], [source], VOCABULARY) or "")
+
+
+@pytest.mark.parametrize(
+    "sentence, source, turned",
+    [
+        ("Annual plans are refundable.", "Annual plans are non-refundable. Monthly plans can be cancelled at any time.", True),
+        ("Annual plans are not refundable.", "Annual plans are non-refundable. Monthly plans can be cancelled at any time.", False),
+        ("Refunds are available for annual plans.", "Refunds are unavailable for annual plans.", True),
+        ("Refunds are not available for annual plans.", "Refunds are unavailable for annual plans.", False),
+        ("It is possible to merge two workspaces.", "It is impossible to merge two workspaces.", True),
+        ("A phone number is optional for every employee.", "A phone number is required for every employee.", True),
+    ],
+)
+def test_a_denial_written_as_a_prefix_is_seen(sentence, source, turned):
+    assert (problem(sentence, [1], [hit(source)], VOCABULARY) is not None) is turned

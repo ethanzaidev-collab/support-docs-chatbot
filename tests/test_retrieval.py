@@ -103,3 +103,27 @@ def test_search_goes_on_when_the_embedding_service_does_not_answer(full_library)
     retriever.search(question, CUSTOMER)
     assert Down.asked == 2  # but it is not given up for good
     assert [h.chunk.id for h in found] == [h.chunk.id for h in Retriever(full_library.store, None, VOCABULARY).search(question, CUSTOMER)]
+
+
+def test_a_figure_that_was_changed_twice_is_not_given_out_as_the_newer_one(store):
+    """Three articles, three figures. The one in the middle beat the oldest and went to the model as it was."""
+    retriever = small(store, {"other": "Something else."})
+    for year, days in ((2024, 14), (2025, 30), (2026, 60)):
+        text = f"## Refund window\n\nYou can ask for a refund within {days} days of the payment for a subscription."
+        Library(store, None).edit(
+            f"refunds-{year}", f"---\ntitle: Refund policy {year}\naudience: public\nupdated: {year}-02-01\n---\n{text}\n", "md"
+        )
+    hits = retriever.search("Within how many days can I ask for a refund of a subscription payment?", CUSTOMER)
+    shown = " ".join(h.chunk.text for h in hits)
+    assert "60 days" in shown and "30 days" not in shown and "14 days" not in shown
+    assert hits[0].chunk.article == "refunds-2026" and len(hits[0].conflicts) == 2
+
+
+def test_a_statement_that_only_shares_the_figure_stays(store):
+    """ "The free trial lasts 14 days" went together with the outdated "refund within 14 days"."""
+    retriever = small(store, {"new": "You can ask for a refund within 30 days of the first payment."})
+    old = "The free trial lasts 14 days. You can ask for a refund within 14 days of the first payment."
+    Library(store, None).edit("old", f"---\ntitle: Starting out\naudience: public\nupdated: 2024-01-01\n---\n{old}\n", "md")
+    hits = retriever.search("How long does the free trial last?", CUSTOMER)
+    shown = " ".join(h.chunk.text for h in hits)
+    assert "The free trial lasts 14 days." in shown and "refund within 14 days" not in shown
