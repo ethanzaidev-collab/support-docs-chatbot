@@ -13,6 +13,7 @@ import base64
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -28,7 +29,9 @@ APP, SITE = "http://127.0.0.1:8210", "http://127.0.0.1:8211"
 TOKENS = {"AGENT_TOKEN": "agent-token-for-the-video", "ADMIN_TOKEN": "admin-token-for-the-video"}
 SERVE = os.environ.get("DEMO_SERVE", "-m supportbot").split()  # another way to start the app, with a model that is no setting of it
 BAR = 64  # height of the caption, in CSS pixels
-TESTS = os.environ.get("DEMO_TESTS", "1,272")
+# The number on the end card is the one the portfolio entry states, so that the two cannot drift apart.
+_COUNTED = re.search(r"([\d,]+) automated tests", (ROOT / "docs" / "upwork_portfolio_entry.md").read_text(encoding="utf-8"))
+TESTS = os.environ.get("DEMO_TESTS") or (_COUNTED[1] if _COUNTED else "")
 
 STYLE = """
 #demo-caption { position: fixed; inset: 0 0 auto 0; height: BARpx; display: flex; align-items: center; justify-content: center; padding: 0 32px;

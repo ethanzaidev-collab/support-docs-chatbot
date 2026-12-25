@@ -635,3 +635,25 @@ def test_a_cut_out_that_holds_the_words_costs_nothing():
     drawing = "q 0 0 600 800 re W n BT /F 12 Tf 50 700 Td (Refunds take 5 days.) Tj ET Q BT /F 12 Tf 100 Tz 0 Tc 50 680 Td (Ask us.) Tj ET"
     found = read_file("a.pdf", pdf_of(drawing))
     assert words_of(found) == ["Refunds take 5 days. Ask us."] and not found.flags
+
+
+def test_an_article_written_on_the_staff_page_is_not_removed_by_the_next_import(store, tmp_path):
+    folder = tmp_path / "articles"
+    folder.mkdir()
+    (folder / "a.md").write_text("---\ntitle: A\naudience: public\nupdated: 2026-01-01\n---\nText.\n", encoding="utf-8")
+    library = Library(store, None)
+    library.import_folder(folder)
+    library.edit("from-the-desk", "---\ntitle: Written here\naudience: public\nupdated: 2026-01-01\n---\nNo file.\n", "md")
+    assert library.import_folder(folder).removed == [] and store.article("from-the-desk", ADMIN)
+
+
+def test_an_uploaded_text_with_a_byte_order_mark():
+    found = read_file("notes.txt", "\ufeffRefunds take 5 days.\r\nAsk us.".encode())
+    assert "\ufeff" not in str(found.sections) and "Refunds take 5 days." in str(found.sections)
+
+
+def test_the_website_reader_stops_when_it_takes_too_long():
+    """Three pages are far from the limit on pages: only the clock can stop this."""
+    times = iter([0, 0, crawl.MAX_SECONDS + 1, crawl.MAX_SECONDS + 2, crawl.MAX_SECONDS + 3])
+    seen = visit("https://shop.example/help/", get, lambda: next(times, 10_000))
+    assert "Stopped" in seen.stopped and len(seen.pages) < 3

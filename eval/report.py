@@ -2,8 +2,8 @@
 
     python eval/report.py            # needs the local search model for two of the rows
 
-Nothing is typed in by hand here: each figure is computed from the saved runs or read from the file
-that the measurement wrote.
+No result is typed in by hand here: each figure is computed from the saved runs or read from the file
+that the measurement wrote. The one thing written down is the day on which the replies were collected.
 """
 
 from __future__ import annotations
@@ -64,12 +64,15 @@ def search(split: str) -> dict:
         return {"questions": len(cases), "modes": [{"mode": m, **measure(retriever, cases, m)[0]} for m in MODES]}
 
 
+COLLECTED = "2026-12-25"  # when the replies in blind_*.json were written. Playing them back again does not change it.
+
+
 def main() -> None:
     real, false_alarms, swapped, refused = every_swap()
     review = json.loads((EVAL / "review_test.json").read_text(encoding="utf-8"))
     screen = measure_screen()["held_out"]
     results = {
-        "measured": "2026-12-25",
+        "measured": COLLECTED,
         "test": answers("test"),
         "development": {k: v for k, v in answers("dev").items() if k in ("passed", "total")},
         "search": search("test"),

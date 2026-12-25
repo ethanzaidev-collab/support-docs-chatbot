@@ -81,3 +81,8 @@ def test_every_changed_digit_is_noticed():
 def test_reading_is_one_figure_each():
     kinds = [f.kind for f in figures("On 14 May 2026 at 08:00 we charge $79 (10%) for 3 days, code RW-101, 5 people.")]
     assert sorted(kinds) == ["amount", "code", "date", "money", "number", "percent", "time"]
+
+
+def test_noon_and_midnight():
+    """12 pm is noon. Counted like the other hours it came out as midnight of the next day."""
+    assert [f.value for f in figures("from 12 pm to 12 am, and from 12:30 am to 1 pm")] == ["12:00", "00:00", "00:30", "13:00"]

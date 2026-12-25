@@ -1,6 +1,7 @@
 """Fill the staff pages with invented conversations, so that there is something to look at.
 
     python scripts/demo_traffic.py          # uses the same settings as the app, with the offline stand-in
+    python scripts/demo_traffic.py --again  # once more into a database that has them already
 
 Every question below was made up for this demo, and so is what the customers say about the answers.
 They are put through the real pipeline: what was answered, declined or passed on is what the app did
@@ -85,7 +86,11 @@ def main() -> None:
     load_dotenv(ROOT / ".env")
     settings = replace(from_env(), llm_provider="offline", tickets="none")
     assistant, library = build(settings)
+    if assistant.store.meta("demo_traffic") and "--again" not in sys.argv:
+        print("The invented conversations are in this database already. Add --again to put them in once more.")
+        return
     library.import_folder(settings.articles_dir)
+    assistant.store.set_meta("demo_traffic", datetime.now(UTC).isoformat(timespec="seconds"))
     questions = tickets = 0
     for conversation in CONVERSATIONS:
         current = None

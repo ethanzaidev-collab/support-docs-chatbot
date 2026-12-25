@@ -9,7 +9,7 @@ import pytest
 from supportbot.assistant import MAX_QUESTION, TooLong, UnknownConversation
 from supportbot.library import Library
 from supportbot.llm import ModelError
-from supportbot.viewer import AGENT, CUSTOMER
+from supportbot.viewer import ADMIN, AGENT, CUSTOMER
 
 from .conftest import ScriptedLLM
 
@@ -272,3 +272,32 @@ def test_no_second_try_for_somebody_who_has_waited_long_enough(full_library, mak
         llm = ScriptedLLM(wrong)
         _, reply = make_assistant(full_library, llm).ask(question, CUSTOMER)
         assert len(llm.prompts) == calls and reply["reason"] == "not_supported"
+
+
+def test_the_newest_questions_are_the_ones_a_trial_and_the_gaps_look_at(full_library, make_assistant):
+    bot = make_assistant(full_library)
+    asked = [f"Can I pay with cowrie shells, number {n}?" for n in range(4)]
+    for question in asked:
+        bot.ask(question, CUSTOMER)
+    assert [q for q, _ in bot.store.asked(ADMIN, 2)] == asked[:1:-1]
+    assert {q for q, *_ in bot.store.unanswered(ADMIN, 2)} == set(asked[2:])
+
+
+def test_a_conversation_nobody_asked_anything_in_is_not_passed_on(full_library, make_assistant):
+    bot = make_assistant(full_library)
+    bot.store.start("c-empty", CUSTOMER, "2026-01-01")
+    with pytest.raises(UnknownConversation):
+        bot.hand_off("c-empty", CUSTOMER)
+
+
+def test_a_follow_up_is_rewritten_from_the_last_turns_only_and_stays_short(full_library, make_assistant):
+    llm = ScriptedLLM(json.dumps({"action": "decline", "reason": "not_in_docs"}))
+    bot = make_assistant(full_library, llm)
+    conversation = None
+    for n in range(7):
+        conversation, _ = bot.ask(f"Is gadget number {n} sold in your shop?", CUSTOMER, conversation)
+    llm.replies[:] = ["And what about gadget number 99? " + "x" * 3000]
+    turns = bot.store.conversation(conversation, CUSTOMER).turns
+    standalone = bot._standalone("And that one?", turns)
+    prompt = json.loads(llm.prompts[-1][1])
+    assert len(standalone) <= MAX_QUESTION and len(prompt["conversation"]) == 4 and "number 6" in prompt["conversation"][-1]["customer"]

@@ -334,3 +334,15 @@ def test_an_address_of_any_kind_has_to_be_in_the_source(address):
 )
 def test_a_denial_written_as_a_prefix_is_seen(sentence, source, turned):
     assert (problem(sentence, [1], [hit(source)], VOCABULARY) is not None) is turned
+
+
+def test_no_more_sentences_than_an_answer_may_have():
+    done = check(answer(*[("You have 14 days to ask for a refund.", [1])] * 12), HITS)
+    assert len(done.sentences) == 8
+
+
+def test_a_question_back_is_short():
+    def asked(question: str) -> str:
+        return check(json.dumps({"action": "clarify", "question": question, "options": []}), HITS).action
+
+    assert asked("Which plan do you mean? " + "x" * 176) == "clarify" and asked("Which plan do you mean? " + "x" * 177) == "broken"
