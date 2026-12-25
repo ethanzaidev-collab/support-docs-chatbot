@@ -24,6 +24,9 @@ def build(settings: Settings) -> tuple[Assistant, Library]:
     return Assistant(store, Retriever(store, embedder), llm, settings.brand), Library(store, embedder)
 
 
+say = partial(print, flush=True)  # shown at once, also when the output goes to a file
+
+
 class _DemoSite(SimpleHTTPRequestHandler):
     def log_message(self, *args) -> None:
         pass
@@ -40,12 +43,12 @@ def main() -> None:
     load_dotenv(ROOT / ".env")
     settings = from_env()
     if settings.embedder in ("auto", "local") and not settings.models_dir.exists():
-        print("First start: downloading the search model (67 MB) from Hugging Face. Set EMBEDDER=none to skip it.")
+        say("First start: downloading the search model (67 MB) from Hugging Face. Set EMBEDDER=none to skip it.")
     assistant, library = build(settings)
     report = library.import_folder(settings.articles_dir)
-    print(f"Articles: {report.summary()}")
+    say(f"Articles: {report.summary()}")
     for name, why in report.failed.items():
-        print(f"  not imported: {name}: {why}")
+        say(f"  not imported: {name}: {why}")
     if command == "import":
         return
 
@@ -55,8 +58,8 @@ def main() -> None:
 
     site = ThreadingHTTPServer((settings.host, settings.demo_site_port), partial(_DemoSite, directory=str(ROOT / "demo_site")))
     threading.Thread(target=site.serve_forever, daemon=True).start()
-    print(f"Model: {assistant.llm.name}   Search: {assistant.retriever.mode}")
-    print(f"Open http://{settings.host}:{settings.demo_site_port} for the demo website with the chat window.")
+    say(f"Model: {assistant.llm.name}   Search: {assistant.retriever.mode}")
+    say(f"Open http://{settings.host}:{settings.demo_site_port} for the demo website with the chat window.")
     uvicorn.run(create_app(assistant, settings), host=settings.host, port=settings.port, log_level="warning")
 
 
