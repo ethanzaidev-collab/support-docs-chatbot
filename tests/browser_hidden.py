@@ -27,7 +27,9 @@ def main() -> int:
 
         def picture(html: str) -> bytes:
             tab.set_content(page(html))
-            return tab.screenshot()
+            # A progress bar without a value moves by itself, and two pictures of it differ whatever its text is.
+            tab.evaluate("document.querySelectorAll('progress:not([value])').forEach((bar) => { bar.value = 0; })")
+            return tab.screenshot(animations="disabled")
 
         for expected, cases in ((False, HIDDEN), (True, SHOWN)):
             for name, html in cases.items():
