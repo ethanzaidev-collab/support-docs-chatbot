@@ -44,7 +44,11 @@ CHECK = {"question": "How long do refunds take?", "viewer": "customer", "expect"
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
-    def unknown(*_, **__):
+    look_up = socket.getaddrinfo
+
+    def unknown(host, *more, **named):
+        if host in ("localhost", "127.0.0.1", "::1"):  # the test database is asked for by name as well
+            return look_up(host, *more, **named)
         raise socket.gaierror("not in a test")
 
     monkeypatch.setattr("supportbot.crawl.socket.getaddrinfo", unknown)

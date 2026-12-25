@@ -9,6 +9,7 @@ are the same, no person can see that text.
 
 from __future__ import annotations
 
+import os
 import sys
 
 from hiding import BARELY_VISIBLE, HIDDEN, SHOWN, S, page
@@ -33,8 +34,11 @@ def main() -> int:
                 seen = picture(html) != picture(html.replace(S, "ZQKJWMBPLU"))
                 if seen != (expected or name in BARELY_VISIBLE):
                     wrong.append(f"{'visible' if seen else 'not visible'} in Chrome, listed the other way: {name}")
-        print(f"{browser.version}: {len(HIDDEN)} hidden, {len(SHOWN)} shown, {len(wrong)} wrong")
+        version = browser.version
+        print(f"{version}: {len(HIDDEN)} hidden, {len(SHOWN)} shown, {len(wrong)} wrong")
     print("\n".join(wrong))
+    if wrong and os.environ.get("GITHUB_ACTIONS"):  # shown on the page of the run, without opening the log
+        print(f"::error title=Hidden text, as {version} draws it::{'%0A'.join(wrong[:25])}")
     return 1 if wrong else 0
 
 
