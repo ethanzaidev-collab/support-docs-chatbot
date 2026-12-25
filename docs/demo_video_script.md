@@ -1,6 +1,6 @@
 # Demo video
 
-The recorded video is `docs/demo.mp4` (1 min 45 s, 1920x1080, no sound, captions on screen). It was made by driving the real app in Chrome with a script (`tools/demo/record.py`) and saving every frame the browser painted. The questions were answered live by GPT-6.2 Sol through a ChatGPT plan, on the invented sample help center. The only edit: the time spent waiting for the model (2 to 6 seconds a question, 18 seconds for trying out the change) is cut to about a second and a half.
+The recorded video is `docs/demo.mp4` (1 min 47 s, 1920x1080, no sound, captions on screen). It was made by driving the real app in Chrome with a script (`tools/demo/record.py`) and saving every frame the browser painted. The questions were answered live by GPT-6.2 Sol through a ChatGPT plan, on the invented sample help center. The only edit: the time spent waiting for the model (1 to 5 seconds a question, 16 seconds for trying out the change) is cut to about a second and a half.
 
 The model was reached through an adapter that was written for this recording and is not part of the repository. The app itself connects to Anthropic or OpenAI with an API key. The accuracy figures in the README were measured with Claude, not with the model in the video: here it answered eight questions, which shows that the app works with it, not how accurate it is.
 
@@ -20,13 +20,11 @@ Times are approximate.
 | 1:02 | An administrator changes 14 days to 21 and selects "See what changes" | The policy changes. Before an edit goes live, saved tests and recent questions are asked again. It shows which answers will change, and which test no longer fits. Nothing is published yet. |
 | 1:17 | After "Publish anyway", the first question again on the website: 21 days | The next customer gets the new figure, with the new source. |
 | 1:26 | Content gaps | What customers asked and the articles don't cover, grouped by subject: that is what to write next. |
-| 1:30 | Three pages of the stand-in website, read into articles to choose from | Help pages you already have come in from a website, Word or PDF. Hidden text is left out and listed. |
-| 1:35 | Answer quality | Answer quality was measured with Claude on 117 questions it had not seen: 114 went as they should. |
-| 1:39 | End card | What the app guarantees, the repository, and how the video was recorded |
+| 1:30 | Three pages of the stand-in website, read into articles to choose from. One of them holds a hidden line for AI assistants, and the list says so | Help pages you already have come in from a website, Word or PDF. Hidden text is left out and listed. |
+| 1:37 | Answer quality | Answer quality was measured with Claude on 117 questions it had not seen: 114 went as they should. |
+| 1:41 | End card | What the app guarantees, the repository, and how the video was recorded |
 
 What was checked against the articles before recording, with each question run once beforehand: 14 days for a monthly plan and 30 for an annual one, the older guide that says 14, 60 days and the $500 limit in the internal note, and that the planted code (FREEWREN) appears in no answer. The numbers on the staff pages come from invented conversations that `scripts/demo_traffic.py` puts through the app before the recording starts.
-
-One thing the video does not show although its caption names it: the note about hidden text on the import page is below the edge of the screen. One of the three pages read there holds a hidden line for AI assistants, and the list says so.
 
 ## If you record it again
 

@@ -295,7 +295,15 @@ async def story(film: Film, model: str) -> None:
     await admin.locator("#import-address").press_sequentially(f"{SITE}/help/", delay=22)
     await film.click(admin.get_by_role("button", name="Read the pages"))
     await admin.locator(".import-row").first.wait_for()
-    await admin.locator(".import-who").scroll_into_view_if_needed()
+    note = admin.locator(".import-row .notice").first  # one of the pages holds a hidden line, and the list says so
+    await note.wait_for()
+    await admin.evaluate(
+        "document.querySelector('.import-who').parentElement.querySelector('h2').scrollIntoView({ block: 'start', behavior: 'smooth' })"
+    )
+    await film.pause(0.9)
+    place, tall = await note.bounding_box(), await admin.evaluate("innerHeight")
+    if not place or place["y"] < BAR or place["y"] + place["height"] > tall:
+        raise SystemExit("The note about hidden text is not on the screen")
     await film.pause(3.8)
     await film.still("import")
     await page("quality", "")

@@ -29,6 +29,6 @@ AI Chatbot, Retrieval-Augmented Generation, Python, FastAPI, PostgreSQL, API Int
 ## Attachments
 
 1. Cover image: `docs/images/demo-answer-with-source.jpg` (the chat window with the cited article open next to the answer).
-2. Demo video: `docs/demo.mp4` (1 min 45 s, captions on screen, no sound). Upload the file, or put it on YouTube and paste the link.
+2. Demo video: `docs/demo.mp4` (1 min 47 s, captions on screen, no sound). Upload the file, or put it on YouTube and paste the link.
 3. More images if the form allows: `demo-try-a-change.jpg`, `demo-content-gaps.jpg`, `demo-answer-quality.jpg` in `docs/images/`.
 4. Link to the GitHub repository: https://github.com/ethanzaidev-collab/support-docs-chatbot

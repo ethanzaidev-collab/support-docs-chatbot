@@ -12,7 +12,7 @@ A support chatbot that answers only from a company's own help articles, shows wh
 
 [![The chat window on a website, with the cited article open next to the answer](docs/images/demo-answer-with-source.jpg)](docs/demo.mp4)
 
-**[Watch the demo (1 min 45 s)](docs/demo.mp4).** A script drives the real app in Chrome: eight questions on a website and on the staff pages, answered live by GPT-6.2 Sol through a ChatGPT plan. Nothing is staged. The only edit is that the seconds spent waiting for the model are cut short. [What it shows, and how it was recorded](docs/demo_video_script.md).
+**[Watch the demo (1 min 47 s)](docs/demo.mp4).** A script drives the real app in Chrome: eight questions on a website and on the staff pages, answered live by GPT-6.2 Sol through a ChatGPT plan. Nothing is staged. The only edit is that the seconds spent waiting for the model are cut short. [What it shows, and how it was recorded](docs/demo_video_script.md).
 
 | A change is tried before it is published | What to write next | The measured results |
 |---|---|---|
