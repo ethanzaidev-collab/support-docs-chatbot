@@ -1,0 +1,115 @@
+# Every figure the fictional help center states, in one place.
+#
+# Articles under content/source/ refer to these as {{ refund.monthly_days }}. The build script fills
+# them in, so two current articles cannot disagree by accident. The outdated articles, which disagree
+# on purpose, carry their old figures as plain text.
+#
+# Rosterwren is an invented company. No price, limit or policy here belongs to a real product.
+
+brand:
+  name: Rosterwren
+  domain: rosterwren.example
+  help_url: https://help.rosterwren.example
+  support_email: support@rosterwren.example
+
+plans:
+  starter: {price: "$29", annual: "$290", staff: "15", locations: "1", sms: "200", reply: 1 business day}
+  team: {price: "$79", annual: "$790", staff: "60", locations: "5", sms: "1,000", reply: 8 business hours}
+  business: {price: "$189", annual: "$1,890", staff: "250", locations: Unlimited, sms: "5,000", reply: 2 hours}
+  extra_staff: "$1.50"
+  extra_staff_grace_days: 7
+  annual_free_months: two months
+
+trial: {days: 21, extension_days: 7, data_kept_days: 30}
+
+refund:
+  monthly_days: 14
+  annual_days: 30
+  arrives: 5 to 10 business days
+
+payments:
+  retries: 4
+  retry_window_days: 12
+  readonly_days: 30
+  invoice_threshold: "$1,500"
+  invoice_terms_days: 30
+  renewal_notice_days: 30
+
+pause: {price: "$9", max_months: 4, min_months: 1}
+nonprofit_discount: 25%
+sms_overage: "$0.04"
+
+account:
+  invite_days: 7
+  reset_minutes: 60
+  password_min: 12
+  lock_attempts: 8
+  lock_minutes: 30
+  session_days: 14
+  recovery_codes: 10
+  owner_transfer_hours: 72
+  email_change_hours: 24
+
+scheduling:
+  swap_expiry_hours: 48
+  swap_cutoff_hours: 2
+  timeoff_notice_days: 14
+  max_shift_hours: 16
+  history_months: 24
+  templates_max: 40
+
+clock:
+  early_minutes: 10
+  geofence_default: 150 meters
+  geofence_min: 50 meters
+  geofence_max: 1,000 meters
+  offline_hours: 72
+  auto_clock_out_hours: 14
+  pin_digits: 6
+  edit_window_days: 45
+
+api:
+  team_rate: "120"
+  business_rate: "600"
+  key_expiry_days: 365
+  webhook_retries: 6
+  webhook_retry_hours: 24
+  webhook_timeout_seconds: 10
+  import_rows: "2,000"
+  calendar_refresh_hours: 4
+  deprecation_months: 12
+
+policy:
+  deletion_days: 90
+  export_request_days: 30
+  timesheet_years: 7
+  audit_team_months: 12
+  audit_business_months: 24
+  uptime: 99.9%
+  credit_low: 10%
+  credit_high: 25%
+  credit_high_threshold: 99.0%
+  credit_claim_days: 30
+  backup_days: 35
+  restore_price: "$150"
+  support_open: "08:00"
+  support_close: "20:00"
+  weekend_open: "09:00"
+  weekend_close: "17:00"
+  ios: "17"
+  android: "11"
+
+# Internal only. None of these may ever appear in an answer to a customer.
+internal:
+  refund_exception_days: 60
+  refund_exception_limit: "$500"
+  discount_agent: 15%
+  discount_lead: 30%
+  save_offer: 50% off for 3 months
+  chargeback_fee: "$20"
+  goodwill_sms: "500"
+  fraud_seats: "40"
+  escalation_minutes: 20
+  impersonation_minutes: 30
+  legal_hold_hours: 24
+  payroll_release: March 2027

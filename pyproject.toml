@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+extend-exclude = [".venv", "widget"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "I"]
+ignore = ["E501", "SIM108", "SIM905"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

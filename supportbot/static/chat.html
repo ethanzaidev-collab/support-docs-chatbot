@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help chat</title>
+<link rel="stylesheet" href="/chat.css">
+</head>
+<body>
+<main id="chat">
+  <header>
+    <h1 id="brand">Help</h1>
+    <button type="button" id="restart" class="quiet">Start over</button>
+    <button type="button" id="close" class="quiet" aria-label="Close the chat">Close</button>
+  </header>
+  <p id="mode" hidden></p>
+  <div id="log" role="log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
+  <form id="form">
+    <label for="message" class="unseen">Your question</label>
+    <textarea id="message" rows="1" maxlength="1000" placeholder="Type your question" autocomplete="off"></textarea>
+    <button type="submit" id="send">Ask</button>
+  </form>
+</main>
+<aside id="source" aria-label="Source article" hidden></aside>
+<script src="/chat.js"></script>
+</body>
+</html>

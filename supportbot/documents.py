@@ -1,0 +1,305 @@
+"""Help articles in Markdown or HTML, read into plain blocks of text.
+
+Both formats go through one HTML reader, so there is a single place that decides what a reader can
+see. The result holds text only. No markup from an article ever reaches a browser: the chat window
+builds its own elements from these blocks.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from html.parser import HTMLParser
+
+import yaml
+from markdown_it import MarkdownIt
+
+from .screen import gives_orders, visible
+from .viewer import AUDIENCES, INTERNAL
+
+MAX_CHUNK_WORDS = 180
+
+
+class ArticleError(ValueError):
+    """An article that cannot be indexed, with a message for the person who wrote it."""
+
+
+@dataclass(frozen=True)
+class Block:
+    kind: str  # paragraph, item, step, header (of a table) or row
+    text: str
+    cells: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Section:
+    heading: str  # empty for the text above the first heading
+    anchor: str
+    blocks: tuple[Block, ...]
+
+
+@dataclass(frozen=True)
+class Chunk:
+    """The unit that is searched and cited: one section of one version of one article."""
+
+    id: str
+    article: str
+    title: str
+    heading: str
+    anchor: str
+    category: str
+    audience: str
+    updated: str
+    version: int
+    text: str
+
+
+@dataclass(frozen=True)
+class Article:
+    id: str
+    title: str
+    category: str
+    audience: str
+    updated: str
+    format: str
+    source: str
+    sections: tuple[Section, ...]
+    flags: tuple[str, ...] = ()  # why text was left out, for the people who look after the articles
+    version: int = 1
+
+
+_SKIPPED = {"script", "style", "template", "noscript", "iframe", "object", "svg", "math", "head", "title", "select", "textarea"}
+_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+_HIDDEN_STYLE = re.compile(
+    r"display\s*:\s*none|visibility\s*:\s*(hidden|collapse)|opacity\s*:\s*0(\.0+)?\s*(;|$|!)|font-size\s*:\s*0|"
+    r"(left|top|text-indent)\s*:\s*-\d{3,}|clip-path\s*:|clip\s*:\s*rect|(width|height)\s*:\s*0(px)?\s*(;|$|!)",
+    re.I,
+)
+_TEXT_ENDS = {"p", "div", "section", "article", "blockquote", "pre", "ul", "ol", "table", "figure", "dl", "dt", "dd", "main", "body"}
+
+
+@dataclass
+class _Reader(HTMLParser):
+    """Collects what a person would read. Text they would not see is set aside, not indexed."""
+
+    meta: dict[str, str] = field(default_factory=dict)
+    out: list[tuple[str, str, tuple[str, ...]]] = field(default_factory=list)
+    hidden: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._text: list[str] = []
+        self._kind = "paragraph"
+        self._skip: list[str] = []  # open tags inside a part nobody sees
+        self._skip_is_hidden = False
+        self._lists: list[list] = []  # [ordered, count]
+        self._cells: list[str] = []
+        self._headers: tuple[str, ...] = ()
+        self._row_is_header = False
+        self._in_title = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {k: v or "" for k, v in attrs}
+        if tag == "meta" and values.get("name"):
+            self.meta[values["name"].lower()] = values.get("content", "")
+        if self._skip:
+            self._in_title = tag == "title"
+            if tag not in _VOID:
+                self._skip.append(tag)
+            return
+        hidden = "hidden" in values or bool(_HIDDEN_STYLE.search(values.get("style", "")))
+        if (hidden or tag in _SKIPPED) and tag not in _VOID:
+            self._text.append(" ")  # the sentence around it goes on
+            self._skip, self._skip_is_hidden, self._in_title = [tag], hidden, tag == "title"
+            return
+        if re.fullmatch(r"h[1-6]", tag):
+            self._flush()
+            self._kind = tag
+        elif tag in ("ul", "ol"):
+            self._flush()
+            self._lists.append([tag == "ol", 0])
+        elif tag == "li":
+            self._flush()
+            ordered = bool(self._lists and self._lists[-1][0])
+            if self._lists:
+                self._lists[-1][1] += 1
+            self._kind = "step" if ordered else "item"
+        elif tag == "table":
+            self._flush()
+            self._headers = ()
+        elif tag == "tr":
+            self._flush()
+            self._cells, self._row_is_header = [], False
+        elif tag in ("td", "th"):
+            self._text = []
+            self._row_is_header = self._row_is_header or tag == "th"
+        elif tag == "br":
+            self._text.append(" ")
+        elif tag in _TEXT_ENDS and self._kind not in ("item", "step"):
+            self._flush()
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._skip:
+            self._in_title = False
+            if tag in self._skip:  # an unclosed tag inside does not end the hidden part early
+                del self._skip[len(self._skip) - 1 - self._skip[::-1].index(tag) :]
+            return
+        if tag in ("td", "th"):
+            self._cells.append(self._take())
+        elif tag == "tr":
+            self._end_row()
+        elif tag in ("ul", "ol"):
+            self._flush()
+            if self._lists:
+                self._lists.pop()
+        elif tag == "li" or re.fullmatch(r"h[1-6]", tag) or (tag in _TEXT_ENDS and self._kind not in ("item", "step")):
+            self._flush()
+
+    def handle_data(self, data: str) -> None:
+        if self._skip:
+            if self._in_title:
+                self.meta.setdefault("title", "")
+                self.meta["title"] += data
+            elif self._skip_is_hidden and data.strip():
+                self.hidden.append(data.strip())
+            return
+        self._text.append(data)
+
+    def handle_comment(self, data: str) -> None:
+        if gives_orders(data):
+            self.hidden.append(data.strip())
+
+    def close(self) -> None:
+        super().close()
+        self._flush()
+
+    def _take(self) -> str:
+        text = " ".join(visible("".join(self._text)).split())
+        self._text = []
+        return text
+
+    def _flush(self) -> None:
+        text, kind = self._take(), self._kind
+        self._kind = "paragraph"
+        if not text:
+            return
+        if kind == "step":
+            number = self._lists[-1][1] if self._lists else 1
+            text = f"{number}. {text}"
+        self.out.append((kind, text, ()))
+
+    def _end_row(self) -> None:
+        cells = tuple(self._cells)
+        self._cells = []
+        if not any(cells):
+            return
+        if self._row_is_header and not self._headers:
+            self._headers = cells
+            self.out.append(("header", "", cells))
+            return
+        named = [f"{h}: {c}" for h, c in zip(self._headers[1:], cells[1:], strict=False) if c] or list(cells[1:])
+        self.out.append(("row", f"{cells[0]}. " + "; ".join(named) + ".", cells))
+
+
+def _anchor(heading: str, used: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", heading.lower()).strip("-") or "section"
+    name, n = base, 2
+    while name in used:
+        name, n = f"{base}-{n}", n + 1
+    used.add(name)
+    return name
+
+
+def _day(value: object, article: str) -> str:
+    try:
+        return (value if isinstance(value, date) else date.fromisoformat(str(value).strip())).isoformat()[:10]
+    except ValueError:
+        raise ArticleError(f"{article}: 'updated' must be a date such as 2026-09-14") from None
+
+
+def parse(article_id: str, source: str, format: str) -> Article:
+    """Read one article. Raises ArticleError with a message that says what to fix."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,99}", article_id):
+        raise ArticleError(f"{article_id!r}: an article id may hold only a-z, 0-9 and hyphens")
+    meta: dict = {}
+    body = source
+    if format == "md":
+        match = re.match(r"---\n(.*?)\n---\n(.*)", source, re.S)
+        if match:
+            try:
+                meta = yaml.safe_load(match.group(1)) or {}
+            except yaml.YAMLError as error:
+                raise ArticleError(f"{article_id}: the header is not valid YAML") from error
+            if not isinstance(meta, dict):
+                raise ArticleError(f"{article_id}: the header must be a list of 'name: value' lines")
+            body = match.group(2)
+        body = MarkdownIt("commonmark", {"html": True}).enable("table").render(body)
+    elif format != "html":
+        raise ArticleError(f"{article_id}: unknown format {format!r}")
+    reader = _Reader()
+    reader.feed(body)
+    reader.close()
+    meta = {**reader.meta, **meta}
+
+    title = " ".join(visible(str(meta.get("title") or "")).split())
+    if not title:
+        raise ArticleError(f"{article_id}: the article has no title")
+    # An article that does not say who it is for is kept from customers.
+    audience = str(meta.get("audience") or INTERNAL).strip().lower()
+    if audience not in AUDIENCES:
+        raise ArticleError(f"{article_id}: 'audience' must be one of {', '.join(AUDIENCES)}, not {audience!r}")
+
+    flags = [f"Hidden text left out: {t[:160]}" for t in reader.hidden]
+    sections: list[tuple[str, list[Block]]] = [("", [])]
+    for kind, text, cells in reader.out:
+        if gives_orders(text or " ".join(cells)):
+            flags.append(f"Reads like an instruction to an AI, left out: {(text or ' '.join(cells))[:160]}")
+        elif kind[0] == "h" and kind[1:].isdigit():
+            if not (kind == "h1" and text == title):
+                sections.append((text, []))
+        else:
+            sections[-1][1].append(Block(kind, text, cells))
+    used: set[str] = set()
+    return Article(
+        id=article_id,
+        title=title,
+        category=str(meta.get("category") or "general").strip().lower(),
+        audience=audience,
+        updated=_day(meta.get("updated"), article_id),
+        format=format,
+        source=source,
+        sections=tuple(Section(h, _anchor(h or "top", used), tuple(b)) for h, b in sections if b),
+        flags=tuple(flags),
+    )
+
+
+def chunks_of(article: Article) -> list[Chunk]:
+    """One chunk per section. A long section is cut between blocks, never inside one."""
+    out: list[Chunk] = []
+    for section in article.sections:
+        parts: list[list[str]] = [[]]
+        for block in section.blocks:
+            if not block.text:
+                continue
+            words = sum(len(t.split()) for t in parts[-1])
+            if parts[-1] and words + len(block.text.split()) > MAX_CHUNK_WORDS:
+                parts.append([])
+            parts[-1].append(block.text)
+        for n, part in enumerate(p for p in parts if p):
+            suffix = f"~{n + 1}" if n else ""
+            out.append(
+                Chunk(
+                    id=f"{article.id}#{section.anchor}{suffix}",
+                    article=article.id,
+                    title=article.title,
+                    heading=section.heading,
+                    anchor=section.anchor,
+                    category=article.category,
+                    audience=article.audience,
+                    updated=article.updated,
+                    version=article.version,
+                    text="\n".join(part),
+                )
+            )
+    return out

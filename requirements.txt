@@ -1,0 +1,12 @@
+fastapi>=0.115
+uvicorn>=0.30
+pydantic>=2.8
+numpy>=2.1
+pyyaml>=6.0
+python-dotenv>=1.0
+markdown-it-py>=3.0       # Markdown to HTML; the HTML reader in documents.py does the rest
+snowballstemmer>=2.2,<4   # "refunded" finds "refunds"
+fastembed>=0.8            # runs the local search model on the CPU; not needed with EMBEDDER=none
+psycopg[binary]>=3.2      # only used with DATABASE_URL
+anthropic>=1.0            # only used with an Anthropic key
+openai>=2.0               # only used with an OpenAI key
