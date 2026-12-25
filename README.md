@@ -117,7 +117,7 @@ Everything that takes input was tried with hostile input, list by list rather th
 
 | Tried | Found |
 |---|---|
-| 132 ways to hide text in an HTML article, with Chrome as the judge of what a person can see | 75 got past the first version: style sheets, white on white, text moved off the page. All 132 are now left out, and 72 ordinary styles cost no text (`tests/browser_hidden.py`) |
+| 132 ways to hide text in an HTML article. For 125 of them Chrome is the judge of what a person can see; seven, such as black on black, are too faint for a comparison of pictures | 75 got past the first version: style sheets, white on white, text moved off the page. All 132 are now left out, and 72 ordinary styles cost no text (`tests/browser_hidden.py`) |
 | Hidden words in PDF and Word files: invisible, white, tiny, transparent or beside the page | In a PDF, words hidden within a line were mistaken for the visible ones next to them, and the other way round. Transparent text and text beside the page were read |
 | 100 orders to an AI and 140 honest sentences, written by a model that had not seen the filter | The first filter caught 4, and removed 8 honest sentences such as "You are now signed in". It was rewritten on one half. On the other half it catches 12 of 50 and removes 2 of 70. **Wording is not a defense**, so the planted orders were tested to the end, above |
 | 24 strange strings in every field of every route, on both databases | Half a surrogate pair or a NUL gave a server error |

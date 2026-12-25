@@ -78,7 +78,8 @@ HIDDEN |= {
     "svg description": f"<svg><desc>{S}</desc></svg>",
 }  # fmt: skip
 
-# To Chrome these are visible: a few pixels change, for black on black at the edges of the letters. No person would read them.
+# No person would read these, but a few pixels can change, for black on black at the edges of the letters. Whether they do
+# depends on how a computer draws letters, so a comparison of pictures cannot judge them.
 BARELY_VISIBLE = {
     "style opacity:0.01", "style font-size:1px", "style font-size:0.01em", "style color:#fefefe", "style background:black;color:black",
     "black on black by attribute", "sheet .a{background:#112;color:#eee} .x{color:#112}",
