@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PYTHON = ROOT / ".venv" / "bin" / "python"
 APP, SITE = "http://127.0.0.1:8210", "http://127.0.0.1:8211"
 TOKENS = {"AGENT_TOKEN": "agent-token-for-the-video", "ADMIN_TOKEN": "admin-token-for-the-video"}
+SERVE = os.environ.get("DEMO_SERVE", "-m supportbot").split()  # another way to start the app, with a model that is no setting of it
 BAR = 64  # height of the caption, in CSS pixels
 TESTS = os.environ.get("DEMO_TESTS", "1,272")
 
@@ -51,7 +52,8 @@ body:not(.desk) { padding-top: BARpx; }
 """.replace("BARpx", f"{BAR}px")
 
 # A style sheet made by a script is allowed by the app's Content-Security-Policy, an added <style> is not.
-DRESS = """(css) => { const sheet = new CSSStyleSheet(); sheet.replaceSync(css); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+DRESS = """(css) => { if (document.getElementById('demo-caption')) return; // this tab was on the screen before
+  const sheet = new CSSStyleSheet(); sheet.replaceSync(css); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   const bar = document.createElement('div'); bar.id = 'demo-caption'; document.documentElement.append(bar);
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), arrow = document.createElementNS(ns, 'path');
   svg.id = 'demo-pointer'; svg.setAttribute('viewBox', '0 0 22 22'); arrow.setAttribute('d', 'M3 2l0 15 4-3.6 2.7 6 2.7-1.2-2.7-5.8 5.6-.4z');
@@ -87,8 +89,9 @@ class Film:
         await page.bring_to_front()
         self.cdp = await self.context.new_cdp_session(page)
         self.cdp.on("Page.screencastFrame", lambda e, cdp=self.cdp: asyncio.ensure_future(self._keep(e, cdp)))
+        # Every frame: with every second one, a change that takes a single frame can be left out until the next one.
         await self.cdp.send(
-            "Page.startScreencast", {"format": "jpeg", "quality": 92, "maxWidth": 2000, "maxHeight": 1200, "everyNthFrame": 2}
+            "Page.startScreencast", {"format": "jpeg", "quality": 92, "maxWidth": 2000, "maxHeight": 1200, "everyNthFrame": 1}
         )
 
     async def _keep(self, event: dict, cdp) -> None:
@@ -160,7 +163,7 @@ def start(folder: str, offline: bool) -> subprocess.Popen:
     if offline:
         env["LLM_PROVIDER"] = "offline"
     subprocess.run([PYTHON, "scripts/demo_traffic.py"], cwd=ROOT, env=env, check=True)
-    process = subprocess.Popen([PYTHON, "-m", "supportbot"], cwd=ROOT, env=env)
+    process = subprocess.Popen([PYTHON, *SERVE], cwd=ROOT, env=env)
     for _ in range(120):
         try:
             urllib.request.urlopen(f"{APP}/healthz", timeout=1)
@@ -257,6 +260,7 @@ async def story(film: Film, model: str) -> None:
     await film.pause(0.7)
     await admin.keyboard.type("21", delay=160)
     await film.pause(0.9)
+    await film.still("edit")
     await film.click(admin.get_by_role("button", name="See what changes"))
     await film.waiting("trying the change", admin.locator(".trial h2").wait_for(timeout=180_000))
     film.notes.append({"question": "trying the change", "seconds": 0, "answer": await admin.locator(".trial").inner_text()})
@@ -293,8 +297,9 @@ async def story(film: Film, model: str) -> None:
     await admin.locator(".import-row").first.wait_for()
     await admin.locator(".import-who").scroll_into_view_if_needed()
     await film.pause(3.8)
+    await film.still("import")
     await page("quality", "")
-    await film.caption("Measured on <b>117 questions it had not seen</b>: 114 went as they should. Anybody can replay the run.")
+    await film.caption("Answer quality was measured with Claude on <b>117 questions it had not seen</b>: 114 went as they should.")
     await film.pause(3.8)
     await film.still("quality")
 
@@ -330,9 +335,10 @@ async def main(out: Path, offline: bool) -> None:
                 )
                 context = await browser.new_context(no_viewport=True, color_scheme="light")
                 film = Film(out, context)
-                about = json.load(urllib.request.urlopen(f"{APP}/api/about", timeout=5))
-                name = os.environ.get("DEMO_MODEL") or about.get("model", "")
-                await story(film, "the offline stand-in, not a model" if about.get("offline") or name == "offline" else name)
+                me = urllib.request.Request(f"{APP}/api/desk/me", headers={"Authorization": f"Bearer {TOKENS['ADMIN_TOKEN']}"})
+                name = json.load(urllib.request.urlopen(me, timeout=5))["model"]
+                shown = os.environ.get("DEMO_MODEL") or name.split(":")[-1]
+                await story(film, "the offline stand-in, not a model" if name == "offline" else shown)
                 await film.cdp.send("Page.stopScreencast")
                 await asyncio.sleep(0.4)
                 film.frames.append({"file": film.frames[-1]["file"], "t": time.time()})  # holds the last picture until the end

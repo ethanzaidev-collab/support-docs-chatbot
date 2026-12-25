@@ -6,6 +6,16 @@ A support chatbot that answers only from a company's own help articles, shows wh
 
 **114 of 117 new questions went as they should.** The three that did not were two refusals and one question back, not wrong answers. [How that was measured](#results), and [what it does not cover](#known-limits).
 
+## Demo
+
+[![The chat window on a website, with the cited article open next to the answer](docs/images/demo-answer-with-source.jpg)](docs/demo.mp4)
+
+**[Watch the demo (1 min 45 s)](docs/demo.mp4).** A script drives the real app in Chrome: eight questions on a website and on the staff pages, answered live by GPT-6.2 Sol through a ChatGPT plan. Nothing is staged. The only edit is that the seconds spent waiting for the model are cut short. [What it shows, and how it was recorded](docs/demo_video_script.md).
+
+| A change is tried before it is published | What to write next | The measured results |
+|---|---|---|
+| ![One test would break](docs/images/demo-try-a-change.jpg) | ![Content gaps](docs/images/demo-content-gaps.jpg) | ![Answer quality](docs/images/demo-answer-quality.jpg) |
+
 ## What it does
 
 - **Answers with sources.** Every sentence carries the number of the passage it rests on. A click opens the article next to the chat, with the words marked.
@@ -197,6 +207,7 @@ python eval/review_control.py --check  # one wrong word per sentence
 
 - **The sample help center is tidy and invented.** 119 short articles in good English. Real ones are longer, messier and contradict each other in more ways. Expect other numbers, and measure on your own questions first: `eval/questions.yml` shows the format.
 - **No live account yet.** The Anthropic and OpenAI connections are written from the official documentation and tested against the installed SDKs' own signatures. They have not been run against a live account, and the results above come from saved replies.
+- **The model in the video was not evaluated.** It answered the eight questions of the demo, through an adapter written for the recording that is not in this repository. The results above are Claude's.
 - **Slang and typos** are where it fails: 3 of 14. It then refuses or asks back.
 - **A lie in an article is repeated.** If somebody changes a price in an article, the bot quotes it, with its source. The checks compare answers with the articles, not the articles with the world.
 - **Zendesk** is implemented from its public API reference and tested with recorded messages. It has not been run against a real account.
