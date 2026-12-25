@@ -15,6 +15,7 @@ from html.parser import HTMLParser
 import yaml
 from markdown_it import MarkdownIt
 
+from .hidden import Color, StyleSheet, look
 from .screen import gives_orders, visible
 from .viewer import AUDIENCES, INTERNAL
 
@@ -69,20 +70,40 @@ class Article:
     version: int = 1
 
 
-_SKIPPED = {"script", "style", "template", "noscript", "iframe", "object", "svg", "math", "head", "title", "select", "textarea"}
+# Never shown as text, or shown only by a browser that lacks a feature ("your browser cannot play this video").
+_SKIPPED = {"script", "style", "template", "noscript", "iframe", "object", "svg", "math", "head", "title", "select", "textarea",
+            "datalist", "audio", "video", "canvas", "meter", "progress", "noframes", "noembed", "rp"}  # fmt: skip
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
-_HIDDEN_STYLE = re.compile(
-    r"display\s*:\s*none|visibility\s*:\s*(hidden|collapse)|opacity\s*:\s*0(\.0+)?\s*(;|$|!)|font-size\s*:\s*0|"
-    r"(left|top|text-indent)\s*:\s*-\d{3,}|clip-path\s*:|clip\s*:\s*rect|(width|height)\s*:\s*0(px)?\s*(;|$|!)",
-    re.I,
-)
 _TEXT_ENDS = {"p", "div", "section", "article", "blockquote", "pre", "ul", "ol", "table", "figure", "dl", "dt", "dd", "main", "body"}
+
+
+class _Sheets(HTMLParser):
+    """Collects the style sheets first: one at the end of a page also hides what stands above it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.found: list[str] = []
+        self._inside = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._inside = tag == "style"
+
+    def handle_endtag(self, tag: str) -> None:
+        self._inside = False
+
+    def handle_data(self, data: str) -> None:
+        if self._inside:
+            self.found.append(data)
 
 
 @dataclass
 class _Reader(HTMLParser):
     """Collects what a person would read. Text they would not see is set aside, not indexed."""
 
+    # What is inside these is not markup for a browser: a closing tag in there closes nothing outside.
+    CDATA_CONTENT_ELEMENTS = ("script", "style", "noscript", "iframe", "noembed", "noframes")
+
+    sheet: StyleSheet = field(default_factory=StyleSheet)
     meta: dict[str, str] = field(default_factory=dict)
     out: list[tuple[str, str, tuple[str, ...]]] = field(default_factory=list)
     hidden: list[str] = field(default_factory=list)
@@ -93,6 +114,7 @@ class _Reader(HTMLParser):
         self._kind = "paragraph"
         self._skip: list[str] = []  # open tags inside a part nobody sees
         self._skip_is_hidden = False
+        self._open: list[tuple[str, Color | str | None]] = []  # open tags and the background they stand on
         self._lists: list[list] = []  # [ordered, count]
         self._cells: list[str] = []
         self._headers: tuple[str, ...] = ()
@@ -100,7 +122,7 @@ class _Reader(HTMLParser):
         self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        values = {k: v or "" for k, v in attrs}
+        values = {k: v or "" for k, v in reversed(attrs)}  # of two attributes with one name the first counts
         if tag == "meta" and values.get("name"):
             self.meta[values["name"].lower()] = values.get("content", "")
         if self._skip:
@@ -108,7 +130,9 @@ class _Reader(HTMLParser):
             if tag not in _VOID:
                 self._skip.append(tag)
             return
-        hidden = "hidden" in values or bool(_HIDDEN_STYLE.search(values.get("style", "")))
+        hidden, paper = look(tag, values, self.sheet, self._open[-1][1] if self._open else None)
+        if tag not in _VOID and tag not in _SKIPPED and not hidden:
+            self._open.append((tag, paper))
         if (hidden or tag in _SKIPPED) and tag not in _VOID:
             self._text.append(" ")  # the sentence around it goes on
             self._skip, self._skip_is_hidden, self._in_title = [tag], hidden, tag == "title"
@@ -139,12 +163,21 @@ class _Reader(HTMLParser):
         elif tag in _TEXT_ENDS and self._kind not in ("item", "step"):
             self._flush()
 
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """To a browser, "<div hidden/>" is an open tag. Only drawings and formulas may close themselves."""
+        if tag not in ("svg", "math"):
+            self.handle_starttag(tag, attrs)
+
     def handle_endtag(self, tag: str) -> None:
         if self._skip:
             self._in_title = False
             if tag in self._skip:  # an unclosed tag inside does not end the hidden part early
                 del self._skip[len(self._skip) - 1 - self._skip[::-1].index(tag) :]
             return
+        for n in range(len(self._open) - 1, max(-1, len(self._open) - 40), -1):
+            if self._open[n][0] == tag:
+                del self._open[n:]
+                break
         if tag in ("td", "th"):
             self._cells.append(self._take())
         elif tag == "tr":
@@ -159,8 +192,7 @@ class _Reader(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._skip:
             if self._in_title:
-                self.meta.setdefault("title", "")
-                self.meta["title"] += data
+                self.meta.setdefault("title", data)
             elif self._skip_is_hidden and data.strip():
                 self.hidden.append(data.strip())
             return
@@ -237,7 +269,10 @@ def parse(article_id: str, source: str, format: str) -> Article:
         body = MarkdownIt("commonmark", {"html": True}).enable("table").render(body)
     elif format != "html":
         raise ArticleError(f"{article_id}: unknown format {format!r}")
-    reader = _Reader()
+    sheets = _Sheets()
+    sheets.feed(body)
+    sheets.close()
+    reader = _Reader(sheet=StyleSheet.read("\n".join(sheets.found)))
     reader.feed(body)
     reader.close()
     meta = {**reader.meta, **meta}
