@@ -34,6 +34,8 @@ export class ChatView {
   private busy = false;
   private round = 0; // grows with "Start over", so that a late reply to an old question is dropped
   private opener: HTMLElement | null = null; // the citation that opened the source pane, to give the focus back
+  private looking = 0; // grows with every article that is asked for: only the last one is shown
+  private forms = 0;
 
   constructor(private readonly ui: ChatParts, private readonly options: ChatOptions) {
     ui.form.addEventListener("submit", (event) => {
@@ -112,6 +114,10 @@ export class ChatView {
       waiting.remove();
       if (error instanceof Problem && error.status === 404) this.conversation = null;
       this.problem(error);
+      if (!this.ui.input.value) { // nothing was answered: the question is there to send again
+        this.ui.input.value = message;
+        this.resize();
+      }
     } finally {
       if (round === this.round) {
         this.setBusy(false);
@@ -194,7 +200,7 @@ export class ChatView {
       email.type = "email";
       email.autocomplete = "email";
       email.maxLength = 254;
-      email.id = `contact-${this.ui.log.childElementCount}`;
+      email.id = `contact-${++this.forms}`;
       const label = el("label", "", "Email for the reply (optional)");
       label.htmlFor = email.id;
       const send = el("button", "primary", "Send to the team");
@@ -214,13 +220,18 @@ export class ChatView {
   }
 
   private async sendHandoff(box: HTMLElement, contact: string, send: HTMLButtonElement): Promise<void> {
-    if (!this.conversation || send.disabled) return;
-    send.disabled = true;
+    if (send.disabled) return;
     box.querySelector(".problem")?.remove();
+    if (!this.conversation) {
+      box.append(el("p", "problem", "This conversation has ended, so there is nothing to pass on. Ask your question again, then choose this once more."));
+      return;
+    }
+    send.disabled = true;
     try {
       const done = await this.options.call<{ ticket: string; question: string; contact: string }>("POST", "/api/handoff", { conversation: this.conversation, contact });
       const where = done.contact ? `We'll answer at ${done.contact}.` : `Quote ${done.ticket} when you contact us, so we can find it.`;
       box.replaceWith(el("div", "ticket", el("strong", "", `Ticket ${done.ticket} is open`), el("p", "", where), el("p", "note", "The team can see this conversation. You won't have to repeat it.")));
+      this.ui.input.focus({ preventScroll: true });
     } catch (error) {
       send.disabled = false;
       box.append(el("p", "problem", (error as Error).message));
@@ -230,13 +241,15 @@ export class ChatView {
 
   private async showSource(source: Source, quote: string, from: HTMLElement): Promise<void> {
     const { pane, log } = this.ui;
+    const mine = ++this.looking, round = this.round;
     let article: Article;
     try {
       article = await this.options.call<Article>("GET", `/api/articles/${encodeURIComponent(source.article)}`);
     } catch (error) {
-      this.problem(error);
+      if (mine === this.looking && round === this.round) this.problem(error);
       return;
     }
+    if (mine !== this.looking || round !== this.round) return; // another article was asked for since, or the conversation began anew
     this.opener = from;
     log.querySelectorAll(".sentence.on").forEach((n) => n.classList.remove("on"));
     from.closest(".sentence")?.classList.add("on");

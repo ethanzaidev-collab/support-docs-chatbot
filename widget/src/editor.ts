@@ -1,9 +1,9 @@
 // Changing an article: the text, what readers will see, and what the change would do to answers before it is published.
 
-import type { Article, Reply } from "./api";
+import { type Article, Problem, type Reply } from "./api";
 import { articlePage } from "./article";
 import { button, count, el, moment } from "./dom";
-import { type Conflict, type Opened, type Saved, articleLink, attempt, call, desk, main, page, told } from "./frame";
+import { type Conflict, type Opened, type Saved, articleLink, aside, attempt, call, desk, leaving, main, page, told } from "./frame";
 
 interface Row { question: string; viewer: string; check: string | null; before: Reply; after: Reply; result: string; problems: string[]; changed: "facts" | "wording" | "" }
 type Piece = [string, boolean];
@@ -107,7 +107,9 @@ export function editor(opened: Opened, proposed?: string): void {
   let before = opened.source;
   let format = opened.format;
   const source = el("textarea", "editor-text");
-  source.value = proposed ?? opened.source;
+  const kept = aside.get(opened.id); // written before the sign-in ended
+  aside.delete(opened.id);
+  source.value = kept ?? proposed ?? opened.source;
   source.spellcheck = true;
   source.id = "source-text";
   const name = el("input");
@@ -118,7 +120,13 @@ export function editor(opened: Opened, proposed?: string): void {
   const notes = el("div", "editor-notes");
   const below = el("section", "trial");
   below.hidden = true;
-  const url = (): string => `/api/desk/articles/${encodeURIComponent(version === 0 ? name.value.trim() : id)}`;
+  const url = (): string => {
+    const short = version === 0 ? name.value.trim() : id;
+    if (!short) throw new Problem("Give the article a short name first. It becomes part of its address: letters, digits and hyphens.", 422);
+    return `/api/desk/articles/${encodeURIComponent(short)}`;
+  };
+  leaving.unsaved = () => source.isConnected && source.value !== before;
+  leaving.putAside = () => { if (source.value !== before) aside.set(id, source.value); };
   const body = (): object => ({ source: source.value, format, version });
   const show = (article: Article, flags: string[]): void => {
     paper.replaceChildren(articlePage(article));
@@ -144,7 +152,17 @@ export function editor(opened: Opened, proposed?: string): void {
   source.addEventListener("input", changed);
   name.addEventListener("input", changed);
 
+  let saving = false;
   const publish = async (): Promise<void> => {
+    if (saving) return; // a second click while the first is on its way
+    saving = true;
+    try {
+      await publishOnce();
+    } finally {
+      saving = false;
+    }
+  };
+  const publishOnce = async (): Promise<void> => {
     window.clearTimeout(timer);
     round += 1;
     const done = await call<Saved>("PUT", url(), body());

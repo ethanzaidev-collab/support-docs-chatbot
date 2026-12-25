@@ -89,7 +89,12 @@ function draw(checks: Check[], names: [string, string][], note?: HTMLElement): v
       for (const problem of check.problems) made.append(el("p", "problem", `${problem}.`));
       if (reply) made.append(el("p", "note", `The bot said: ${reply.kind === "answer" ? reply.sentences.map((s) => s.text).join(" ") : reply.message}`));
     }
-    const ends = el("div", "actions", button("Run", "quiet", () => void attempt(ends, () => run(check))),
+    const once = button("Run", "quiet", () => {
+      if (once.disabled) return;
+      once.disabled = true; // every run is a question to the bot
+      void attempt(ends, () => run(check)).finally(() => { once.disabled = false; });
+    });
+    const ends = el("div", "actions", once,
       button("Remove", "quiet", () => void attempt(ends, async () => draw(await call<Check[]>("DELETE", `/api/desk/checks/${check.id}`), names))));
     made.append(ends);
     rows.get(check.id)?.replaceWith(made);
@@ -100,6 +105,8 @@ function draw(checks: Check[], names: [string, string][], note?: HTMLElement): v
     const { reply, ...done } = await call<Check & { reply: Reply }>("POST", `/api/desk/checks/${check.id}/run`);
     checks = checks.map((c) => (c.id === done.id ? done : c));
     row(done, reply);
+    const head = document.querySelector("#main > h1");
+    if (head && list.isConnected) head.textContent = title();
   };
   const title = (): string => {
     const ran = checks.filter((c) => c.ran), failed = ran.filter((c) => c.problems.length);

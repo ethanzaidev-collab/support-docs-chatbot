@@ -1,9 +1,9 @@
-"use strict";(()=>{var w=t=>[1,3,5].map(n=>parseInt(t.slice(n,n+2),16));function v(t){let[n=0,i=0,e=0]=t.map(s=>{let r=s/255;return r<=.04045?r/12.92:((r+.055)/1.055)**2.4});return 1.05/(.2126*n+.7152*i+.0722*e+.05)}var p=t=>`#${t.map(n=>Math.round(n).toString(16).padStart(2,"0")).join("")}`;function m(t){let n=(t??"").trim().toLowerCase();if(!/^#[0-9a-f]{6}$/.test(n))return null;let i=w(n);for(;v(i)<4.5;)i=i.map(e=>e*.94);return{pen:p(i),dark:p(i.map(e=>e*.75))}}var l=document.currentScript,u=l?new URL(l.src).origin:"",a=t=>l?.dataset[t]?.trim()??"",f=m(a("color"))??{pen:"#2a3c9b",dark:"#1f2d78"},b=a("side")==="left"?"left":"right";function k(){let t=new URLSearchParams;a("color")&&t.set("color",a("color")),a("greeting")&&t.set("hello",a("greeting"));for(let n of a("questions").split("|"))n.trim()&&t.append("ask",n.trim());return`${u}/embed#${t}`}var A=`
+"use strict";(()=>{var w=t=>[1,3,5].map(n=>parseInt(t.slice(n,n+2),16));function v(t){let[n=0,i=0,e=0]=t.map(s=>{let r=s/255;return r<=.04045?r/12.92:((r+.055)/1.055)**2.4});return 1.05/(.2126*n+.7152*i+.0722*e+.05)}var p=t=>`#${t.map(n=>Math.round(n).toString(16).padStart(2,"0")).join("")}`;function f(t){let n=(t??"").trim().toLowerCase();if(!/^#[0-9a-f]{6}$/.test(n))return null;let i=w(n);for(;v(i)<4.5;)i=i.map(e=>Math.floor(e*.94));return{pen:p(i),dark:p(i.map(e=>e*.75))}}var l=document.currentScript,u=l?new URL(l.src).origin:"",a=t=>l?.dataset[t]?.trim()??"",m=f(a("color"))??{pen:"#2a3c9b",dark:"#1f2d78"},b=a("side")==="left"?"left":"right";function k(){let t=new URLSearchParams;a("color")&&t.set("color",a("color")),a("greeting")&&t.set("hello",a("greeting"));for(let n of a("questions").split("|"))n.trim()&&t.append("ask",n.trim());return`${u}/embed#${t}`}var A=`
 :host { all: initial; }
 button { position: fixed; ${b}: 20px; bottom: 20px; z-index: 2147483000; display: flex; align-items: center; gap: 8px;
-  height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 24px; background: ${f.pen}; color: #fff; cursor: pointer;
+  height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 24px; background: ${m.pen}; color: #fff; cursor: pointer;
   font: 600 15px/1 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(20, 24, 50, .25); }
-button:hover { background: ${f.dark}; }
+button:hover { background: ${m.dark}; }
 button:focus-visible { outline: 3px solid #ffe04a; outline-offset: 2px; }
 button[hidden], iframe[hidden] { display: none; }
 iframe { position: fixed; ${b}: 20px; bottom: 20px; z-index: 2147483000; width: 400px; height: min(660px, calc(100vh - 40px));

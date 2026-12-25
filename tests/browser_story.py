@@ -53,6 +53,9 @@ class Story:
         page = self.browser.new_page(viewport={"width": width, "height": height})
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda m: self.errors.append(m.text) if m.type == "error" else None)
+        self.asked: list[str] = []  # what the page asked the reader, who says yes unless `stay` is set
+        self.stay = False
+        page.on("dialog", lambda d: (self.asked.append(d.message), d.dismiss() if self.stay else d.accept()))
         return page
 
     def shot(self, page: Page, name: str) -> None:
@@ -451,6 +454,67 @@ def markup_as_text(story: Story) -> None:
     page.close()
 
 
+def late_answers(story: Story) -> None:
+    """What an independent review found on the staff pages: answers that arrive late, and text lost without a word."""
+    page = sign_in(story, TOKENS["ADMIN_TOKEN"])
+    held: list = []
+    page.route("**/api/desk/conversations*", held.append)
+    page.locator('#nav [data-page="conversations"]').click()
+    page.wait_for_timeout(300)
+    page.locator('#nav [data-page="tickets"]').click()
+    page.wait_for_function("/ticket/i.test(document.querySelector('#main > h1')?.textContent ?? '')")
+    tickets = page.locator("#main > h1").inner_text()
+    check("the slow page was really held back", len(held) == 1)
+    [route.continue_() for route in held]
+    page.wait_for_timeout(600)
+    check("a slow page does not write itself over the page opened after it", page.locator("#main > h1").inner_text() == tickets)
+    held.clear()
+    page.locator('#nav [data-page="conversations"]').click()
+    page.wait_for_timeout(300)
+    page.get_by_role("button", name="Sign out").click()
+    page.locator("#token").wait_for()
+    [route.continue_() for route in held]
+    page.wait_for_timeout(600)
+    check(
+        "an answer that arrives after signing out is not shown", page.locator("#token").count() == 1 and page.locator(".row").count() == 0
+    )
+    page.unroute("**/api/desk/conversations*")
+    page.fill("#token", TOKENS["ADMIN_TOKEN"])
+    page.press("#token", "Enter")
+    page.locator("#nav").wait_for()
+
+    page.evaluate("location.hash = '#articles/refunds-monthly'")
+    page.locator(".editor-text").wait_for()
+    page.locator(".editor-text").fill(page.locator(".editor-text").input_value() + "\nA line nobody saved.\n")
+    story.stay, story.asked[:] = True, []
+    page.locator('#nav [data-page="tickets"]').click()
+    page.wait_for_timeout(400)
+    check("leaving a changed text asks first", len(story.asked) == 1 and "not been published" in story.asked[0])
+    check(
+        "and staying keeps the text",
+        "A line nobody saved." in page.locator(".editor-text").input_value() and page.url.endswith("#articles/refunds-monthly"),
+    )
+    page.route("**/api/desk/articles/refunds-monthly/trial", lambda route: route.fulfill(status=401, json={"detail": "Sign in."}))
+    page.get_by_role("button", name="See what changes").click()
+    page.locator("#token").wait_for()
+    page.unroute("**/api/desk/articles/refunds-monthly/trial")
+    page.fill("#token", TOKENS["ADMIN_TOKEN"])
+    page.press("#token", "Enter")
+    page.locator(".editor-text").wait_for()
+    check("the text is back after signing in again", "A line nobody saved." in page.locator(".editor-text").input_value())
+    saves: list[int] = []
+    page.on("response", lambda r: saves.append(r.status) if r.request.method == "PUT" else None)
+    page.get_by_role("button", name="Publish without checking").dblclick()
+    page.locator(".told").wait_for()
+    page.wait_for_timeout(400)
+    check("two clicks publish once", saves == [200] and page.locator(".problem").count() == 0)
+    story.stay = False
+    page.locator('#nav [data-page="tickets"]').click()
+    page.locator("#main > h1").wait_for()
+    check("a published text is left without a question", len(story.asked) == 1)
+    page.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--shots", type=Path, help="save a picture of each step here")
@@ -468,7 +532,9 @@ def main() -> None:
             customer(story)
             staff(story)
             markup_as_text(story)
-            broken = ("status of 422", "status of 503")  # the browser's note on the broken files, and on the database that was away
+            late_answers(story)
+            # the browser's note on the broken files, on the database that was away, and on the sign-in that ended
+            broken = ("status of 422", "status of 503", "status of 401")
             story.errors = [e for e in story.errors if not any(b in e for b in broken)]
             check(f"no errors in the browser {story.errors or ''}", not story.errors)
         finally:

@@ -45,7 +45,12 @@ export function asker(token: () => string | null): Ask {
       const lines = (rest + (value ?? "")).split("\n");
       rest = lines.pop() ?? "";
       for (const line of lines) {
-        const event = JSON.parse(line) as Step | { conversation: string; reply: Reply } | { status: number; detail: string };
+        let event: Step | { conversation: string; reply: Reply } | { status: number; detail: string };
+        try {
+          event = JSON.parse(line) as typeof event;
+        } catch {
+          throw new Problem("Something went wrong on our side. Try again in a minute.", 502); // a line that is no JSON: something between us and the server wrote it
+        }
         if ("reply" in event) return event;
         if ("detail" in event) throw new Problem(event.detail, event.status);
         onStep(event);

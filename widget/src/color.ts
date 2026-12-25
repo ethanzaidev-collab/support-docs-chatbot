@@ -14,6 +14,6 @@ export function brandColors(value: string | null | undefined): { pen: string; da
   const hex = (value ?? "").trim().toLowerCase();
   if (!/^#[0-9a-f]{6}$/.test(hex)) return null;
   let rgb = channels(hex);
-  while (contrastWithWhite(rgb) < 4.5) rgb = rgb.map((c) => c * 0.94);
+  while (contrastWithWhite(rgb) < 4.5) rgb = rgb.map((c) => Math.floor(c * 0.94)); // whole numbers, as they are written out: rounding up afterwards made some too light
   return { pen: hexOf(rgb), dark: hexOf(rgb.map((c) => c * 0.75)) };
 }

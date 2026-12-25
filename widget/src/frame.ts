@@ -1,6 +1,6 @@
 // What all staff pages share: who is signed in, calls to the server, and the parts every page is built from.
 
-import { type Article, Problem, client } from "./api";
+import { type Article, type Call, Problem, client } from "./api";
 import { button, el, get } from "./dom";
 
 export interface Me { role: "agent" | "admin"; brand: string; model: string; search: string; sends_to: string }
@@ -11,7 +11,28 @@ export interface Saved { article: Article; flags: string[]; conflicts: Conflict[
 
 const KEY = "supportbot.token";
 export const staff: { token: string | null; me: Me | null } = { token: null, me: null };
-export const call = client(() => staff.token);
+/** Asks the server whatever page is open. For the numbers in the menu, and for signing in. */
+export const always = client(() => staff.token);
+/** Every change of page, and signing out, begins a new turn. */
+export const turns = { now: 0 };
+/** Asks the server for the page that is open. An answer that arrives after the reader has gone on is never
+ *  given to the page that asked: it would write itself over the page that is open now, or put data back on
+ *  the screen after "Sign out". */
+export const call: Call = async <T>(method: string, path: string, body?: object): Promise<T> => {
+  const mine = turns.now;
+  const late = (): Promise<T> => new Promise<T>(() => undefined);
+  try {
+    const answer = await always<T>(method, path, body);
+    return mine === turns.now ? answer : late();
+  } catch (error) {
+    if (mine !== turns.now) return late();
+    throw error;
+  }
+};
+/** What the editor tells the frame: whether text would be lost by leaving, and how to put it aside. */
+export const leaving: { unsaved: (() => boolean) | null; putAside: (() => void) | null } = { unsaved: null, putAside: null };
+/** Text that was being written when the sign-in ended, by article. */
+export const aside = new Map<string, string>();
 export const main = get("main");
 
 /** What the pages need from desk.ts, which knows them all. It fills this in when it starts. */

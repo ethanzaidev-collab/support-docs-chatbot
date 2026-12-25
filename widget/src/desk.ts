@@ -6,7 +6,7 @@ import { ChatView } from "./chatview";
 import { checksPage } from "./checks";
 import { button, count, day, el, get, moment } from "./dom";
 import { draft, editor, retire, trialResult } from "./editor";
-import { type Conflict, type Me, type Opened, type Side, attempt, call, desk, keep, kept, main, page, staff, told } from "./frame";
+import { always, attempt, call, type Conflict, desk, keep, kept, leaving, main, type Me, type Opened, page, type Side, staff, told, turns } from "./frame";
 import { importPage } from "./importing";
 import { type Turn, explained } from "./why";
 
@@ -65,6 +65,7 @@ async function ticketsPage(): Promise<void> {
   const list = (items: Ticket[]): HTMLElement => el("div", "rows", ...items.map(ticketRow));
   page(open.length ? `${count(open.length, "ticket")} waiting for a person` : "All tickets are solved", list(open));
   if (solved.length) main.append(el("h2", "", "Solved"), list(solved));
+  void counts();
 }
 
 function ticketRow(ticket: Ticket): HTMLElement {
@@ -73,7 +74,9 @@ function ticketRow(ticket: Ticket): HTMLElement {
   const actions = el("div", "actions");
   const change = (path: string, method: string, body?: object): Promise<void> =>
     attempt(actions, async () => {
-      row.replaceWith(ticketRow(await call<Ticket>(method, `/api/desk/tickets/${ticket.id}${path}`, body)));
+      const now = await call<Ticket>(method, `/api/desk/tickets/${ticket.id}${path}`, body);
+      if (now.status !== ticket.status) return void ticketsPage(); // it belongs to the other list now, and the heading counts
+      row.replaceWith(ticketRow(now));
       void counts();
     });
   const next = ticket.status === "open" ? "solved" : "open";
@@ -375,8 +378,17 @@ async function go(name: string, detail?: string): Promise<void> {
   await open();
 }
 
+let shown = ""; // the address of the page that is open, to go back to if the reader decides to stay
+
 async function open(): Promise<void> {
   if (!staff.me) return;
+  if (location.hash !== shown && leaving.unsaved?.() && !window.confirm("Leave this page? The text you changed has not been published and will be lost.")) {
+    history.replaceState(null, "", shown || "#articles"); // no "hashchange" follows: the page stays as it is
+    return;
+  }
+  shown = location.hash;
+  turns.now += 1;
+  leaving.unsaved = leaving.putAside = null;
   const [name = "", detail] = location.hash.slice(1).split("/");
   const wanted = PAGES[name] && (staff.me.role === "admin" || !PAGES[name].admin) ? name : "ask";
   current = wanted;
@@ -398,18 +410,22 @@ async function counts(): Promise<void> {
     if (place) place.textContent = n ? String(n) : "";
   };
   try {
-    put("tickets", (await call<Ticket[]>("GET", "/api/desk/tickets")).filter((t) => t.status === "open").length);
-    if (staff.me.role === "admin") {
-      put("conflicts", (await call<Conflict[]>("GET", "/api/desk/conflicts")).length);
-      put("gaps", (await call<Gap[]>("GET", "/api/desk/gaps")).length);
+    put("tickets", (await always<Ticket[]>("GET", "/api/desk/tickets")).filter((t) => t.status === "open").length);
+    if (staff.me?.role === "admin") {
+      put("conflicts", (await always<Conflict[]>("GET", "/api/desk/conflicts")).length);
+      put("gaps", (await always<Gap[]>("GET", "/api/desk/gaps")).length);
     }
   } catch {
     // The numbers are a hint. The pages themselves report what is wrong.
   }
 }
 
-function signIn(message = ""): void {
-  keep(null);
+function signIn(message = "", forget = true): void {
+  if (forget) keep(null);
+  leaving.putAside?.(); // what was being written comes back after signing in
+  leaving.unsaved = leaving.putAside = null;
+  turns.now += 1; // answers that are still on their way belong to nobody now
+  shown = "";
   staff.me = null;
   document.body.classList.remove("signed-in");
   const input = el("input");
@@ -438,11 +454,12 @@ function signIn(message = ""): void {
 async function enter(value: string, problem?: HTMLElement): Promise<void> {
   keep(value);
   try {
-    staff.me = await call<Me>("GET", "/api/desk/me");
+    staff.me = await always<Me>("GET", "/api/desk/me");
   } catch (error) {
-    keep(null);
+    const away = error instanceof Problem && error.status === 0; // the server could not be reached: the token may be fine
+    if (!away) keep(null);
     if (problem) problem.textContent = (error as Error).message;
-    else signIn();
+    else signIn(away ? (error as Error).message : "", !away);
     return;
   }
   document.title = `${staff.me.brand} help desk`;
@@ -464,6 +481,9 @@ async function enter(value: string, problem?: HTMLElement): Promise<void> {
 }
 
 window.addEventListener("hashchange", () => void open());
+window.addEventListener("beforeunload", (event) => {
+  if (leaving.unsaved?.()) event.preventDefault(); // the browser asks in its own words
+});
 get("sign-out").addEventListener("click", () => signIn());
 
 Object.assign(desk, { go: (name: string, detail?: string) => void go(name, detail), signIn, counts: () => void counts() });
