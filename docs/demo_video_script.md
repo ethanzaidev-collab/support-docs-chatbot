@@ -2,7 +2,7 @@
 
 The recorded video is `docs/demo.mp4` (1 min 47 s, 1920x1080, no sound, captions on screen). It was made by driving the real app in Chrome with a script (`tools/demo/record.py`) and saving every frame the browser painted. The questions were answered live by GPT-6.2 Sol through a ChatGPT plan, on the invented sample help center. The only edit: the time spent waiting for the model (1 to 5 seconds a question, 16 seconds for trying out the change) is cut to about a second and a half.
 
-The model was reached through an adapter that was written for this recording and is not part of the repository. The app itself connects to Anthropic or OpenAI with an API key. The accuracy figures in the README were measured with Claude, not with the model in the video: here it answered eight questions, which shows that the app works with it, not how accurate it is.
+The model was reached through an adapter that was written for this recording and is not part of the repository. The app itself connects to Anthropic or OpenAI with an API key. The accuracy figures in the README were measured with Claude, not with the model in the video: here it answered seven questions, which shows that the app works with it, not how accurate it is.
 
 ## What it shows
 

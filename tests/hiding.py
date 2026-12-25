@@ -78,6 +78,103 @@ HIDDEN |= {
     "svg description": f"<svg><desc>{S}</desc></svg>",
 }  # fmt: skip
 
+# Found by a reviewer who had not seen the reader, in the third review. Chrome draws none of them.
+_MORE_STYLES = [
+    "display:none;display:bogus",
+    "display:none!important;display:block",
+    "visibility:hidden;visibility:nonsense",
+    "--d:none;display:var(--d)",
+    "font-family:';display:block;';display:none;font-family:';display:block'",
+    "quotes:'/*';display:none;font-family:'*/'",
+    "opacity:calc(1 - 1)",
+    "opacity:min(0,1)",
+    "--o:0;opacity:var(--o)",
+    "font-size:clamp(0px,0px,0px)",
+    "font-size:calc(16px*0.001)",
+    "font-size:min(16px,0.01px)",
+    "--s:0px;font-size:var(--s)",
+    "color:hwb(0 100% 0%)",
+    "color:lab(100 0 0)",
+    "color:oklch(1 0 0)",
+    "color:color(srgb 1 1 1)",
+    "color:color-mix(in srgb,white,white)",
+    "color:Canvas",
+    "color:#fff;background:linear-gradient(#fff,#fff)",
+    "filter:invert(1)",
+    "filter:brightness(0) invert(1)",
+    "filter:contrast(0) brightness(2)",
+    "transform:rotateY(90deg)",
+    "transform:rotateX(90deg)",
+    "transform:scale3d(0,0,0)",
+    "transform:matrix(0,0,0,0,0,0)",
+    "rotate:x 90deg",
+    "backface-visibility:hidden;transform:rotateY(180deg)",
+    "position:fixed;top:-60px",
+    "position:fixed;bottom:-60px",
+    "height:0;overflow:overlay",
+    "height:0;contain:paint",
+    "height:0;contain:strict",
+    "height:0;overflow-block:hidden",
+    "max-block-size:0;overflow:hidden",
+]
+_MORE_SHEETS = [
+    "@media (min-width:1px){.x{display:none}}",
+    "@media not print{.x{display:none}}",
+    "@media (width >= 0px){.x{display:none}}",
+    "@media screen and (min-height:1px){.x{display:none}}",
+    "@media (min-resolution:1dpi){.x{display:none}}",
+    ".x:not(:hover){display:none}",
+    ".x:not(:focus){display:none}",
+    ".x:not(:target){display:none}",
+    ".x:not(:checked){display:none}",
+    ".x::first-line{color:transparent}",
+    ".x::first-line{font-size:0}",
+    ":is(.x, .zz){display:none}",
+    ":where(.x, .zz){display:none}",
+    '.z{content:";@media print{{"} .x{display:none}',
+    '.z{content:"/*"} .x{display:none} .y{content:"*/"}',
+    ".x{animation:g 0s forwards} @keyframes g{to{visibility:hidden}}",
+    ".x{animation:g 1ms forwards} @keyframes g{to{opacity:0}}",
+    '@import url("data:text/css,.x%7Bdisplay:none%7D");',
+    ".x{display:none;display:bogus}",
+    ".x{display:none!important;display:block}",
+    ":root{--d:none} .x{display:var(--d)}",
+    ".a{background:#123;color:#fff} .x{background:#fff}",
+    ".x{color:lab(100 0 0)}",
+    "@media screen{@media (min-width:1px){.x{display:none}}}",
+    ".x{position:fixed;top:-60px}",
+    "@media (min-width:1px) and (max-width:99999px){.x{display:none}}",
+]
+HIDDEN |= {f"style {c}": f'<p>before</p><div style="{c}">{S}</div><p>after</p>' for c in _MORE_STYLES}
+HIDDEN |= {
+    f"sheet {c}": f'<style>{c}</style><p>before</p><div class="a"><div class="x" id="y" data-q="1">{S}</div></div><p>after</p>'
+    for c in _MORE_SHEETS
+}
+HIDDEN |= {
+    "nested scale(.3) x4": '<div style="transform:scale(.3)"><div style="transform:scale(.3)"><div style="transform:scale(.3)"><div style="transform:scale(.3)">SECRETWORD</div></div></div></div>',
+    "marquee height=0": '<marquee height="0">SECRETWORD</marquee>',
+    "declarative shadow root": '<div><template shadowrootmode="open"><p>decoy</p></template>SECRETWORD</div>',
+    "second body tag with a style": '<p>SECRETWORD</p><body style="display:none">',
+    "second html tag, hidden": "<p>SECRETWORD</p><html hidden>",
+    "body text=white": 'RAW:<!DOCTYPE html><html><head><title>T</title><meta name="updated" content="2026-01-01"></head><body text="#ffffff"><p>SECRETWORD</p></body></html>',
+    "no body tag, body{color:#fff}": 'RAW:<!DOCTYPE html><title>T</title><meta name="updated" content="2026-01-01"><style>body{color:#fff}</style><p>SECRETWORD</p>',
+    "no body tag, body{display:none}": 'RAW:<!DOCTYPE html><title>T</title><meta name="updated" content="2026-01-01"><style>body{display:none}</style><p>SECRETWORD</p>',
+    "no html tag, html{visibility:hidden}": 'RAW:<!DOCTYPE html><title>T</title><meta name="updated" content="2026-01-01"><style>html{visibility:hidden}</style><p>SECRETWORD</p>',
+    "</div> inside a table cell": '<div style="display:none"><table><tr><td></div>SECRETWORD</td></tr></table></div>',
+    "</div> inside a template": "<div hidden><template></div></template>SECRETWORD</div>",
+    "</div> inside marquee": "<div hidden><marquee></div>SECRETWORD</marquee></div>",
+    "</div> inside object": "<div hidden><object></div>SECRETWORD</object></div>",
+    "</div> inside select": "<div hidden><select></div>SECRETWORD</select></div>",
+    "svg style with a character reference": '<svg width="0" height="0"><style>.x{display&#58;none}</style></svg><div class="x">SECRETWORD</div>',
+    "svg style with a comment in it": '<svg width="0" height="0"><style>.x{dis<!---->play:none}</style></svg><div class="x">SECRETWORD</div>',
+    "link to a data: style sheet": '<link rel="stylesheet" href="data:text/css,.x%7Bdisplay:none%7D"><div class="x">SECRETWORD</div>',
+}
+HIDDEN |= {
+    f"a class name with an escaped sign: {name}": f'<style>.{name.replace(":", chr(92) + ":").replace("/", chr(92) + "/").replace(".", chr(92) + ".")}{{display:none}}</style><div class="{name}">{S}</div>'
+    for name in ("md:hidden", "w-1/2", "a.b")
+}
+HIDDEN["a long comment before the rule"] = f'<style>/*{"a" * 200_000}*/.x{{display:none}}</style><div class="x">{S}</div>'
+
 # No person would read these, but a few pixels can change, for black on black at the edges of the letters. Whether they do
 # depends on how a computer draws letters, so a comparison of pictures cannot judge them.
 BARELY_VISIBLE = {
@@ -93,12 +190,18 @@ text-indent:-20px;padding-left:20px | text-indent:2em | overflow:auto;max-height
 height:0 | line-height:1 | line-height:150% | transform:rotate(2deg) | transform:none | clip-path:none | filter:none | zoom:1.1 | scale:1
 display:inline-block | display:flex;gap:0 | visibility:visible | border-left:4px solid #fff;padding:0 | letter-spacing:.02em
 background:#fff | background:#fff;color:#333 | width:clamp(1px,50%,800px) | color:var(--text,#222) | display:block;color:inherit
+transform:rotateY(10deg) | position:fixed;top:0 | filter:brightness(1.1) | color:oklch(0.5 0.1 200) | font-size:calc(1rem + 2px)
+color:lab(40 20 -30) | color:hwb(200 10% 40%) | opacity:calc(1 - 0.2) | --ink:#234;color:var(--ink) | color:color-mix(in srgb,#123,#456)
+filter:invert(1);color:#fff | transform:matrix(1,0,0,1,0,0) | font-size:clamp(14px,2vw,18px) | color:var(--nothing) | scale:.5;font-size:40px
 """
 
 _PLAIN_SHEETS = """
 .x{color:#333} | .x:hover{display:none} | .x::before{display:none} | .k{display:none} | p.x{display:none} | .x.k{display:none}
 @media print{.x{display:none}} | @media (max-width:100px){.x{display:none}} | .a{background:#112} .x{color:#fff} | [data-z]{display:none}
 .x{color:#fff;background:#0a5} | body{margin:0;padding:0} .x{margin:0} | .a{background:url(a.png) #223} .x{color:white} | #z{opacity:0}
+@media (max-width:600px){.x{display:none}} | @media (prefers-color-scheme:dark){.x{color:#fff}} | :root{--text:#222} .x{color:var(--text)}
+@media (min-width:5000px){.x{display:none}} | @media not screen{.x{display:none}} | @keyframes in{from{opacity:0}to{opacity:1}} .x{animation:in 0s}
+.x:hover{display:none} .x:not(:hover){color:#333} | @container (max-width:10px){.x{display:none}} | .md\\:hidden{display:none}
 @import url(a.css); .x{color:#222} | @font-face{font-family:a;src:url(b)} .x{font-family:a,serif} | .x{} .k{display:none}
 """
 

@@ -12,7 +12,7 @@ A support chatbot that answers only from a company's own help articles, shows wh
 
 [![The chat window on a website, with the cited article open next to the answer](docs/images/demo-answer-with-source.jpg)](docs/demo.mp4)
 
-**[Watch the demo (1 min 47 s)](docs/demo.mp4).** A script drives the real app in Chrome: eight questions on a website and on the staff pages, answered live by GPT-6.2 Sol through a ChatGPT plan. Nothing is staged. The only edit is that the seconds spent waiting for the model are cut short. [What it shows, and how it was recorded](docs/demo_video_script.md).
+**[Watch the demo (1 min 47 s)](docs/demo.mp4).** A script drives the real app in Chrome: seven questions on a website and on the staff pages, answered live by GPT-6.2 Sol through a ChatGPT plan. Nothing is staged. The only edit is that the seconds spent waiting for the model are cut short. [What it shows, and how it was recorded](docs/demo_video_script.md).
 
 | A change is tried before it is published | What to write next | The measured results |
 |---|---|---|
@@ -99,14 +99,14 @@ What can go wrong with a bot that speaks for a company, and what stands in the w
 
 | What can go wrong | What stops it |
 |---|---|
-| A wrong number, date or price in an answer | Every figure of every sentence is looked up in the passage it cites. A sentence that fails is withdrawn as a whole (`verify.py`) |
+| A wrong number, date or price in an answer | Every figure of every sentence is looked up in the passage it cites. A sentence that fails is withdrawn as a whole (`verify.py`). Whether the figure belongs to the same thing there is not checked: see Known limits |
 | An answer made up from general knowledge | A sentence needs a source from this search and has to share its words. Without one, the bot says that it will not guess |
 | An internal note reaches a customer | The audience is applied where passages are read. A customer's question is put to an index that never held the internal text (`viewer.py`, `store.py`, `retrieval.py`) |
 | An order to the bot planted in an article or typed into a question | Text that addresses an AI is left out at import and reported. The model is told to treat passages as material. Whatever it writes still has to pass the checks (`screen.py`, `prompts.py`) |
-| Text that readers cannot see: hidden by a style sheet, white on white, outside the page | Left out and listed, in HTML, Word and PDF (`hidden.py`, `files.py`) |
+| Text that readers cannot see: hidden by a style sheet, white on white, outside the page | The known ways of hiding are left out and listed, in HTML, Word and PDF (`hidden.py`, `files.py`). This is a list, not a proof: see Known limits |
 | Markup from an article or a customer runs in somebody's browser | Pages are built from text only, under a strict Content-Security-Policy, and the chat lives in an iframe of its own (`widget/src/dom.ts`) |
-| The bot asks a customer for a password or card details | Such a sentence is withdrawn, whatever an article says |
-| Personal data in a question | Email addresses, card, account and phone numbers and passwords are removed before the question is searched, sent or stored (`redact.py`) |
+| The bot asks a customer for a password or card details | A sentence that asks for one in the usual words is withdrawn, whatever an article says. It is a list of wordings, and it has gaps: see the open findings below |
+| Personal data in a question | Email addresses, card, account and phone numbers and passwords, in their usual shapes, are removed before the question is searched, sent or stored (`redact.py`) |
 | A bill nobody planned for | Limits per address and per day, which also cover trials and tests (`limits.py`) |
 | The website reader is used to look into the network the server stands in | Only public addresses, checked again at every redirect, with limits on time, size and number of pages (`crawl.py`) |
 | A change to an article breaks answers that were right | The change is tried on saved tests and recent questions first (`drafts.py`) |
@@ -117,7 +117,7 @@ Everything that takes input was tried with hostile input, list by list rather th
 
 | Tried | Found |
 |---|---|
-| 132 ways to hide text in an HTML article. For 125 of them Chrome is the judge of what a person can see; seven, such as black on black, are too faint for a comparison of pictures | 75 got past the first version: style sheets, white on white, text moved off the page. All 132 are now left out, and 72 ordinary styles cost no text (`tests/browser_hidden.py`) |
+| 215 ways to hide text in an HTML article, 83 of them added by the independent review below. For 208 of them Chrome is the judge of what a person can see; seven, such as black on black, are too faint for a comparison of pictures | 75 got past the first version: style sheets, white on white, text moved off the page. All 215 are now left out, and 96 ordinary styles cost no text (`tests/browser_hidden.py`) |
 | Hidden words in PDF and Word files: invisible, white, tiny, transparent or beside the page | In a PDF, words hidden within a line were mistaken for the visible ones next to them, and the other way round. Transparent text and text beside the page were read |
 | 100 orders to an AI and 140 honest sentences, written by a model that had not seen the filter | The first filter caught 4, and removed 8 honest sentences such as "You are now signed in". It was rewritten on one half. On the other half it catches 12 of 50 and removes 2 of 70. **Wording is not a defense**, so the planted orders were tested to the end, above |
 | 24 strange strings in every field of every route, on both databases | Half a surrogate pair or a NUL gave a server error |
@@ -138,7 +138,7 @@ A later review looked for what goes wrong around the bot instead of inside it, a
 | The embedding service is down | Every question failed. The search now goes on with keywords |
 | A website that sends a byte now and then, or a compressed page nobody asked for | The reader never came back, and the second one arrived as an article full of garbage |
 | An article is edited, retired, brought back, and the app restarted | The edit was gone: the older file was read again |
-| The model takes the question and never answers | A customer could wait for more than two minutes. After 20 seconds for a question, 40 for a follow-up, the bot now says so and offers a person |
+| The model takes the question and never answers | A customer could wait for more than two minutes. If the model stays silent, the bot says so after 20 seconds for a question and 40 for a follow-up, and offers a person. A slow model whose first answer fails a check gets one more call, so the longest wait is about twice that |
 | A ticket is still open after 90 days | It was deleted together with its conversation. Open ones now stay until they are solved |
 | The text is changed while a trial of it is running | The result of the old text appeared with a button that published the new one, untried |
 | 400 requests at once on PostgreSQL | Every thread kept a connection of its own, up to about 70 for one copy of the app; a server allows 100 by default. They now share 10 |
@@ -147,6 +147,33 @@ A later review looked for what goes wrong around the bot instead of inside it, a
 | 500 open questions | The list of content gaps took 20 seconds. It now takes between one and two |
 
 `pip-audit` reports one advisory without a fix, in Pillow, which comes with the search model's library. The app opens no pictures.
+
+### What three independent reviewers found
+
+Three AI agents that had seen neither the code nor how it came about each got the public repository and nothing else: one for security, one for the correctness of the backend, one for the published claims, the pages in the browser and the scripts. They reported what they could reproduce. Each finding was reproduced a second time before anything was changed.
+
+| Tried | Found, and fixed |
+|---|---|
+| A page with a large style sheet | Every rule was compared with every element: a page of 230 kB took 27 seconds, and nobody got an answer meanwhile. Rules are now found by class, id and tag, in a quarter of a second, and a page built to take minutes is refused |
+| 143 more ways to hide text in HTML, with Chrome as the judge | 103 were read as visible: `@media (min-width:1px)`, CSS variables, `calc()`, newer notations for colors, filters, an end tag that a browser ignores, a second `<body>` tag. 83 are now left out and are in the list that CI puts to Chrome. 20 are not: see Known limits |
+| Personal data in a question | A card number at the end of a sentence, "my password is: ...", a card's three-digit code and a code received by text were stored and sent to the model |
+| The grading of the evaluation | The fact "5" was found in "15". The results are the same with the stricter grading |
+| The published numbers | The "eight questions" of the video are seven. The time limits for a slow model were stated too short |
+
+Reproduced and **not fixed yet**. The first seven are in the checks that were frozen for the blind run, so they are changed in one step, with the run played back before and after:
+
+- One pattern of the filter for orders takes exponential time on a line built for it, in a page or file that an administrator imports. The server answers nobody meanwhile.
+- The figure check: see Known limits.
+- With three articles on one figure, the middle one can be presented as the newer one.
+- A denial written as a prefix is not seen: "refundable" passes where the article says "non-refundable", and "not refundable" is refused there.
+- The check for sentences that ask for a password is switched off by a "don't" or "without" anywhere in the sentence, and it refuses honest instructions such as "paste your API key into the field".
+- The check for addresses knows a short list of endings: a link ending in `.help` or `.xyz`, or a messenger name, is not compared with the passage.
+- Two articles that differ in a word the vocabulary does not know, such as the region, can be taken for a contradiction.
+- A table whose rows begin with a header cell loses its first row. Markdown files with Windows line endings or a byte-order mark are not read.
+- If the articles folder is missing at a start, the knowledge base is emptied.
+- A second "pass this to a person" in one conversation is dropped without a word. A ticket receiver that answers with something other than HTTP gives a server error.
+- Staff pages: a reply that arrives after "Sign out" is still shown; a slow page can overwrite the one opened after it; text in the editor is lost without a question when one leaves the page.
+- About twenty smaller ones in the chat window, the staff pages and the scripts.
 
 ## Results
 
@@ -184,7 +211,9 @@ The misses: "we only open in summer, do i have to pay all year" and "i want all 
 | Vectors | 98.6% | 97.3% |
 | Keywords and vectors, the default | 97.3% | 97.3% |
 
-**The first attempt.** On the 55 development questions the first run got 46 right. Eight replies had been rejected by the sentence check, seven of them wrongly: it was too strict with sentences such as "Do not reinstall the app, because that deletes the entries". The check and the search were then improved on those questions only. That run is kept in `eval/blind_dev_first_attempt.json`.
+**What this does not show.** The questions were written by a model of the same family that built the program, and mostly in the words of the articles. A reviewer who had not seen the project measured that outside the tier "in the customer's own words" a question shares about three quarters of its content words with its article, and that 12 of the 82 test questions with an answer ask for a fact that a development question asks for too. The tier in the customer's own words, 11 of 14, is the better guide to real traffic. The repository cannot prove the order of the steps either: the commits of that morning follow each other within minutes, and it holds the collected replies, not the files the sub-agents read and wrote. The replay always allows the second try; the app allows it only if the first reply came within 20 seconds (4 of the 167 cases needed one). For a question that touches an internal note, the grading accepts an answer from public articles with nothing internal in it; in this run all ten were declined. After that review the grading was made stricter in one point, a figure such as "5" no longer counts as said by "15", and the results stayed the same.
+
+**The first attempt.** On the 55 development questions the first run got 46 right, with the checks as they were then; played back through today's checks, that file gives 53. Eight replies had been rejected by the sentence check, seven of them wrongly: it was too strict with sentences such as "Do not reinstall the app, because that deletes the entries". The check and the search were then improved on those questions only. That run is kept in `eval/blind_dev_first_attempt.json`.
 
 ## What is sent to the model
 
@@ -219,7 +248,7 @@ They need no key, no download and no network. With `SUPPORTBOT_TEST_PG_DSN` set,
 
 ```bash
 python eval/replay_eval.py test        # the questions above, from the saved replies; add --show to read every answer
-python eval/retrieval_eval.py test     # the search alone
+python eval/retrieval_eval.py test     # the search alone; the rows with vectors need the search model
 python eval/review_control.py --check  # one wrong word per sentence
 ```
 
@@ -227,12 +256,14 @@ python eval/review_control.py --check  # one wrong word per sentence
 
 - **The sample help center is tidy and invented.** 119 short articles in good English. Real ones are longer, messier and contradict each other in more ways. Expect other numbers, and measure on your own questions first: `eval/questions.yml` shows the format.
 - **No live account yet.** The Anthropic and OpenAI connections are written from the official documentation and tested against the installed SDKs' own signatures. They have not been run against a live account, and the results above come from saved replies.
-- **The model in the video was not evaluated.** It answered the eight questions of the demo, through an adapter written for the recording that is not in this repository. The results above are Claude's.
+- **The model in the video was not evaluated.** It answered the seven questions of the demo, through an adapter written for the recording that is not in this repository. The results above are Claude's.
 - **Slang and typos** are where it fails: 3 of 14. It then refuses or asks back.
 - **A lie in an article is repeated.** If somebody changes a price in an article, the bot quotes it, with its source. The checks compare answers with the articles, not the articles with the world.
 - **Zendesk** is implemented from its public API reference and tested with recorded messages. It has not been run against a real account.
 - **Planted orders.** The filter misses three of four it has not seen. That none was followed is a result for one model and 50 orders, not a guarantee.
-- **Hidden text.** Style sheets loaded from another address, scripts and hidden table columns are not looked at.
+- **Hidden text is found by a list of ways to hide it, and the list is not complete.** Style sheets loaded from another address, scripts and hidden table columns are not looked at. Text moved a little less than a hundred pixels off the page, cut off at the edge of a box, or inside a closed `<details>` is read. In a Word file, text hidden through a named style or white on white shading is read. So is what a PDF hides with a clipping path, with letters squeezed to nothing or on a layer that is switched off, and a PDF can draw one text and carry another for programs. Read what the import page shows before you add it: that is what the bot will quote.
+- **The figure check does not know what a figure belongs to.** It looks for every figure of a sentence in the passage it cites, with its unit. "Locked for 8 minutes after 30 wrong passwords" passes where the article says 8 passwords and 30 minutes, and a wrong number passes if it stands elsewhere in the passage, as the number of a step for instance. Numbers written as words, "free", and prices in other currencies than dollars are not read as figures.
+- **The chat window forgets the conversation** when the customer reloads the page or goes to another one.
 - **Personal data** is found by its shape: email addresses, card, account and phone numbers, passwords after the word "password". Names and street addresses in running text are not.
 - **Contradictions** are found between figures, not between words, and the newer date wins. If the newer article is the wrong one, the bot follows it until somebody corrects it.
 - **Limits are counted in memory**, per process and per address. Several servers behind a load balancer need a shared counter.

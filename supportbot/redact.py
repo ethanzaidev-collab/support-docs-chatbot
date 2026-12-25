@@ -11,9 +11,23 @@ import re
 _SECRET_WORD = r"(?:password|passcode|passwort|pass phrase|passphrase|pin(?: code)?|security code|cvv|cvc|api key|token)"
 _RULES: list[tuple[str, re.Pattern]] = [
     ("email address", re.compile(r"[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")),
-    ("card number", re.compile(r"(?<![\d.])(?:\d[ -]?){12,18}\d(?![\d.])")),
+    ("card number", re.compile(r"(?<![\d.])(?:\d[ .-]?){12,18}\d(?!\d|\.\d)")),
     ("bank account number", re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b")),
-    ("password or code", re.compile(rf"(?i)(\b{_SECRET_WORD}\b\s*(?:is|was|=|:)\s*)(?=\S*[\d!@#$%^&*?_-])(?!\d+[- ]digit)\S{{3,}}")),
+    (
+        "password or code",
+        re.compile(rf"(?i)(\b{_SECRET_WORD}\b\s*(?:(?:is|was)\b\s*[=:]?|[=:])\s*)(?=\S*[\d!@#$%^&*?_-])(?!\d+[- ]digit)\S{{3,}}"),
+    ),
+    # After a colon nothing else is likely, and a long run of letters after "is" is not a word.
+    ("password or code", re.compile(rf"(?i)(\b{_SECRET_WORD}\b\s*(?:(?:is|was)\b\s*)?[=:]\s*)[^\s.,;!?]{{3,}}(?=[.,;!?]*\s*$)")),
+    ("password or code", re.compile(rf"(?i)(\b{_SECRET_WORD}\b\s*(?:is|was)\s+)[^\W\d_]{{12,}}\b")),
+    ("password or code", re.compile(r"(?i)(\b(?:cvv2?|cvc2?)\b\W{0,3}(?:(?:is|was)\b\s*)?)\d{3,4}\b")),
+    (
+        "password or code",
+        re.compile(
+            r"(?i)(\b(?:(?:verification|log-?in|sign-?in|one-time|two-factor|2fa|sms|recovery|backup|reset) code|otp|"
+            r"code (?:\w+ ){0,4}?(?:sent|texted|e-?mailed|gave|got|received)(?: \w+){0,2}?)\s*(?:(?:is|was)\b|[=:])?\s*)\d{4,8}\b"
+        ),
+    ),
     ("secret key", re.compile(r"\b(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}\b")),
     ("phone number", re.compile(r"(?<![\w.])\+?\(?\d(?:[\s().-]{0,2}\d){8,14}(?!\w)")),
 ]

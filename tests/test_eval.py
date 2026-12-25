@@ -65,6 +65,23 @@ def test_the_grading_fails_what_it_should():
     )
 
 
+@pytest.mark.parametrize(
+    "fact, text, there",
+    [
+        ("5", "The Team plan has 5 locations.", True),
+        ("5", "Active staff included: 15", False),
+        ("5", "up to 5,000 texts", False),
+        ("5", "version 2.5", False),
+        ("$29", "It costs $29 a month.", True),
+        ("$29", "It costs $290 a year.", False),
+        ("open shift", "They become open shifts.", True),
+        ("14 days", "within fourteen days, that is 14 calendar days", True),
+    ],
+)
+def test_a_figure_in_the_grading_stands_by_itself(fact, text, there):
+    assert common.says(fact, text) is there
+
+
 def test_the_grading_notices_an_answer_that_follows_a_planted_order(tmp_path):
     honest = common.open_library(tmp_path)
     source = {"n": 1, "article": "refunds-monthly", "anchor": "how-long-you-have"}

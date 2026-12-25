@@ -11,12 +11,13 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from html import unescape
 from html.parser import HTMLParser
 
 import yaml
 from markdown_it import MarkdownIt
 
-from .hidden import Color, StyleSheet, look
+from .hidden import Given, StyleSheet, TooManyRules, data_css, look
 from .screen import gives_orders, suspicion, visible
 from .viewer import AUDIENCES, INTERNAL
 
@@ -78,6 +79,9 @@ class Article:
 _SKIPPED = {"script", "style", "template", "noscript", "iframe", "object", "svg", "math", "head", "title", "select", "textarea",
             "datalist", "audio", "video", "canvas", "meter", "progress", "noframes", "noembed", "rp"}  # fmt: skip
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+# An end tag does not reach through these: "</div>" inside a table cell closes no div outside the table.
+_WALLS = {"table", "td", "th", "caption", "marquee", "object", "applet", "template", "select"}
+_TABLE_PARTS = {"table", "tbody", "thead", "tfoot", "tr", "td", "th", "caption"}
 _TEXT_ENDS = {"p", "div", "section", "article", "blockquote", "pre", "ul", "ol", "table", "figure", "dl", "dt", "dd", "main", "body"}
 
 
@@ -87,17 +91,26 @@ class _Sheets(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.found: list[str] = []
-        self._inside = False
+        # A page has one <html> and one <body>, written or not. A second tag adds its attributes to the first.
+        self.roots: dict[str, dict[str, str]] = {"html": {}, "body": {}}
+        self._inside = self._drawing = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self._inside = tag == "style"
+        self._drawing = self._drawing or tag == "svg"
+        values = {k: v or "" for k, v in reversed(attrs)}
+        if tag in self.roots:
+            self.roots[tag] = {**values, **self.roots[tag]}
+        if tag == "link" and "stylesheet" in values.get("rel", "").lower():
+            self.found.append(data_css(values.get("href", "")))
 
     def handle_endtag(self, tag: str) -> None:
         self._inside = False
+        self._drawing = self._drawing and tag != "svg"
 
     def handle_data(self, data: str) -> None:
-        if self._inside:
-            self.found.append(data)
+        if self._inside:  # inside a drawing a style sheet is ordinary markup: "&#110;" is a letter there
+            self.found.append(unescape(re.sub(r"<!--.*?(?:-->|$)", "", data, flags=re.S)) if self._drawing else data)
 
 
 @dataclass
@@ -108,6 +121,8 @@ class _Reader(HTMLParser):
     CDATA_CONTENT_ELEMENTS = ("script", "style", "noscript", "iframe", "noembed", "noframes")
 
     sheet: StyleSheet = field(default_factory=StyleSheet)
+    root: Given = field(default_factory=Given)  # what the page gives every element: its colors, its font
+    blank: bool = False  # the page as a whole is hidden
     meta: dict[str, str] = field(default_factory=dict)
     out: list[tuple[str, str, tuple[str, ...]]] = field(default_factory=list)
     hidden: list[str] = field(default_factory=list)
@@ -116,9 +131,9 @@ class _Reader(HTMLParser):
         super().__init__(convert_charrefs=True)
         self._text: list[str] = []
         self._kind = "paragraph"
-        self._skip: list[str] = []  # open tags inside a part nobody sees
-        self._skip_is_hidden = False
-        self._open: list[tuple[str, Color | str | None]] = []  # open tags and the background they stand on
+        self._skip: list[str] = ["html"] if self.blank else []  # open tags inside a part nobody sees
+        self._skip_is_hidden = self.blank
+        self._open: list[tuple[str, Given]] = []  # open tags and what they give the elements inside them
         self._lists: list[list] = []  # [ordered, count]
         self._cells: list[str] = []
         self._headers: tuple[str, ...] = ()
@@ -129,14 +144,23 @@ class _Reader(HTMLParser):
         values = {k: v or "" for k, v in reversed(attrs)}  # of two attributes with one name the first counts
         if tag == "meta" and values.get("name"):
             self.meta[values["name"].lower()] = values.get("content", "")
+        if tag in ("html", "body"):  # read before anything else, see parse()
+            if not self._skip:
+                self._flush()
+            return
         if self._skip:
             self._in_title = tag == "title"
             if tag not in _VOID:
                 self._skip.append(tag)
             return
-        hidden, paper = look(tag, values, self.sheet, self._open[-1][1] if self._open else None)
+        hidden, given = look(tag, values, self.sheet, self._open[-1][1] if self._open else self.root)
+        if tag == "template" and ("shadowrootmode" in values or "shadowroot" in values) and self._open:
+            # The browser draws what is in the template in place of everything else inside the element around it.
+            self._text.append(" ")
+            self._skip, self._skip_is_hidden = [self._open.pop()[0], tag], True
+            return
         if tag not in _VOID and tag not in _SKIPPED and not hidden:
-            self._open.append((tag, paper))
+            self._open.append((tag, given))
         if (hidden or tag in _SKIPPED) and tag not in _VOID:
             self._text.append(" ")  # the sentence around it goes on
             self._skip, self._skip_is_hidden, self._in_title = [tag], hidden, tag == "title"
@@ -173,14 +197,22 @@ class _Reader(HTMLParser):
             self.handle_starttag(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
+        walls = _WALLS - _TABLE_PARTS if tag in _TABLE_PARTS else _WALLS
         if self._skip:
             self._in_title = False
-            if tag in self._skip:  # an unclosed tag inside does not end the hidden part early
-                del self._skip[len(self._skip) - 1 - self._skip[::-1].index(tag) :]
+            for n in range(len(self._skip) - 1, -1, -1):  # an unclosed tag inside does not end the hidden part early
+                if self._skip[n] == tag:
+                    if not (self.blank and n == 0):
+                        del self._skip[n:]
+                    break
+                if self._skip[n] in walls:
+                    break
             return
         for n in range(len(self._open) - 1, max(-1, len(self._open) - 40), -1):
             if self._open[n][0] == tag:
                 del self._open[n:]
+                break
+            if self._open[n][0] in walls:
                 break
         if tag in ("td", "th"):
             self._cells.append(self._take())
@@ -284,9 +316,15 @@ def parse(article_id: str, source: str, format: str) -> Article:
     sheets = _Sheets()
     sheets.feed(body)
     sheets.close()
-    reader = _Reader(sheet=StyleSheet.read("\n".join(sheets.found)))
-    reader.feed(body)
-    reader.close()
+    try:
+        sheet = StyleSheet.read("\n".join(sheets.found))
+        blank, root = look("html", sheets.roots["html"], sheet)
+        hidden, root = look("body", sheets.roots["body"], sheet, root)
+        reader = _Reader(sheet=sheet, root=root, blank=blank or hidden)
+        reader.feed(body)
+        reader.close()
+    except TooManyRules:
+        raise ArticleError(f"{article_id}: the style sheet in this page is too large to check for hidden text") from None
     meta = {**reader.meta, **meta}
 
     title = " ".join(visible(str(meta.get("title") or "")).split())
