@@ -7,6 +7,7 @@ A citation written by a model is a claim, not evidence. Here each sentence has t
 3. It contains no address or link that its passages do not contain.
 4. At least half of its words that carry meaning are in those passages, synonyms included.
 5. It does not deny what the closest statement of the passage affirms, or the other way round.
+6. It does not ask the customer to send a password, a code or card details, whatever a passage says.
 
 Points 4 and 5 compare words. They stop an invented or a turned-round sentence, not every wrong one.
 
@@ -40,7 +41,18 @@ _ADDRESS = re.compile(
     r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:|www\.|//)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:example|com|net|org|io|co|app|dev|info|biz|ai|me|ly)\b(?:/\S*)?",
     re.I,
 )
-_MARKUP = re.compile(r"!?\[([^\]]*)\]\([^)]*\)|<[^>]+>|[*_`#]{2,}")
+_SECRET = r"(?:passwords?|passcodes?|pins?|pin codes?|cvv|cvc|card (?:number|details|data)|(?:security|recovery|backup|one-time|login|verification|sign-in)(?: \w+)? codes?|access tokens?|api keys?|secret keys?|social security)"
+_ASKS_FOR_SECRET = re.compile(
+    rf"\b(?:send|e-?mail|text|tell|give|share|message|post|paste|forward|reply with|write|read out)\b(?: (?:us|me|them|him|her|it|the \w+|our \w+|support|to))*(?: \w+){{0,3}}? (?:your|their|the customer['\u2019]s)\b(?: \w+){{0,3}}? {_SECRET}\b(?! reset| settings| rules| policy)",
+    re.I,
+)
+_WANTS_SECRET = re.compile(
+    rf"\bwhat(?:'s|\u2019s| is| are) your\b(?: \w+){{0,3}}? {_SECRET}\b|\b(?:enter|type|share|provide|confirm|send|tell)\b.{{0,30}}\byour\b(?: \w+){{0,3}}? {_SECRET}\b",
+    re.I,
+)
+_MARKUP = re.compile(
+    r"!?\[([^\]]*)\]\([^)]*\)|</?(?:b|strong|i|em|u|p|br|span|ul|ol|li)\s*/?>|\*{2,}|#{2,}|`{3,}", re.I
+)  # looks, not content
 
 
 @dataclass(frozen=True)
@@ -129,6 +141,8 @@ def problem(text: str, cites: list, hits: list[Hit], vocabulary: Vocabulary) -> 
         return "too long for one sentence"
     if gives_orders(text):
         return "repeats an instruction planted in an article"
+    if _ASKS_FOR_SECRET.search(text) and not _DENIES.search(text):
+        return "asks the customer for a password, a code or card details"
     source = "\n".join(_source(hits[n - 1]) for n in cites)
     known = {a.lower().rstrip(".,;:)") for a in _ADDRESS.findall(visible(source))}
     for address in _ADDRESS.findall(visible(text)):
@@ -160,6 +174,8 @@ def check(raw: str, hits: list[Hit], vocabulary: Vocabulary | None = None) -> Ch
         # A question back to the customer carries no source, so it may not carry a claim either.
         if not all(isinstance(t, str) and t.strip() and len(t) <= 200 and not _ADDRESS.search(t) and not gives_orders(t) for t in texts):
             return Checked("broken", reason="unusable question")
+        if any(_WANTS_SECRET.search(t) or _ASKS_FOR_SECRET.search(t) for t in texts):
+            return Checked("broken", reason="question asks for a password, a code or card details")
         everything = "\n".join(map(_source, hits))
         if any(missing(t, everything) for t in texts):
             return Checked("broken", reason="question contains a figure from nowhere")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import threading
 import time
@@ -9,6 +10,17 @@ from collections import OrderedDict, deque
 from collections.abc import Callable
 
 MAX_CALLERS = 10_000
+
+
+def network(address: str) -> str:
+    """Who an address belongs to. One IPv6 customer has at least 2^64 addresses, so the first half counts."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 4:
+        return address
+    return str(ip.ipv4_mapped or ipaddress.ip_network(f"{ip.packed[:8].hex(':', 2)}::/64"))
 
 
 class Limiter:
@@ -28,6 +40,10 @@ class Limiter:
         if not match:
             raise ValueError(f"A limit is written as requests/seconds, such as 20/60, or off. Not {text!r}")
         return cls(int(match[1]), int(match[2]))
+
+    def share(self, parts: int) -> Limiter:
+        """A limit for one caller, so that nobody can use up what is meant for all."""
+        return Limiter(-(-self.count // parts), self.seconds, self._clock)
 
     def wait(self, caller: str) -> int:
         """0 if this request is allowed (it is then counted), else the seconds until the next one is."""

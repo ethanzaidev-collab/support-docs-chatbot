@@ -90,7 +90,7 @@ class Assistant:
         try:
             raw = self.llm.complete(REWRITE_SYSTEM.format(brand=self.brand), rewrite_prompt(message, turns), REWRITE_SCHEMA)
             question = json.loads(raw)["question"]
-        except (ModelError, ValueError, KeyError, TypeError) as error:
+        except (ModelError, ValueError, KeyError, TypeError, RecursionError) as error:
             log.warning("Could not rewrite a follow-up: %s", type(error).__name__)
             return message
         question = " ".join(visible(question).split())[:MAX_QUESTION] if isinstance(question, str) else ""

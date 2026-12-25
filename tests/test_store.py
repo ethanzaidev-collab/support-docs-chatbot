@@ -10,7 +10,7 @@ import pytest
 from supportbot.embedders import HashingEmbedder
 from supportbot.library import Library
 from supportbot.retrieval import Retriever
-from supportbot.store import PostgresStore, Turn
+from supportbot.store import Outdated, PostgresStore, Turn
 from supportbot.viewer import ADMIN, AGENT, CUSTOMER, Viewer
 
 from .conftest import ARTICLES
@@ -180,3 +180,35 @@ def test_old_conversations_are_forgotten_with_everything_that_hangs_on_them(stor
     assert store.conversation("old", CUSTOMER) is None and store.conversation("new", CUSTOMER)
     with store._transaction() as run:
         assert [run(f"SELECT COUNT(*) FROM {table}")[0][0] for table in ("conversations", "turns", "cited", "tickets")] == [1, 1, 1, 1]
+
+
+def test_people_who_save_one_article_at_once_get_an_answer_each(store):
+    """One of them wins each round. The others are told that the article has changed; nobody sees a database error."""
+    library = Library(store, None)
+
+    def source(n: int) -> str:
+        return f"---\ntitle: T\nupdated: 2026-01-01\n---\n## A\n\nText {n}.\n\n## B\n\nMore {n}.\n"
+
+    library.edit("a", source(0), "md")
+    results: list[object] = []
+
+    def save(n: int) -> None:
+        for _ in range(15):
+            version = store.article("a", ADMIN).version
+            try:
+                results.append(library.edit("a", source(n), "md", version).version)
+            except Outdated:
+                results.append("outdated")
+            except Exception as error:
+                results.append(error)
+
+    threads = [threading.Thread(target=save, args=(n,)) for n in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    versions = [r for r in results if isinstance(r, int)]
+    assert len(results) == 60 and not [r for r in results if isinstance(r, Exception)]
+    assert len(versions) == len(set(versions)) and store.article("a", ADMIN).version == max(versions) == len(versions) + 1
+    texts = {c.text for c in store.chunks(ADMIN)}
+    assert len(texts) == 2 and len({t.split()[-1] for t in texts}) == 1  # both passages come from the same save

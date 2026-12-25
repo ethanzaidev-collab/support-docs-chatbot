@@ -16,10 +16,13 @@ import yaml
 from markdown_it import MarkdownIt
 
 from .hidden import Color, StyleSheet, look
-from .screen import gives_orders, visible
+from .screen import gives_orders, suspicion, visible
 from .viewer import AUDIENCES, INTERNAL
 
 MAX_CHUNK_WORDS = 180
+MAX_HEADER = 4000
+MAX_TITLE = 200
+_PLAIN = (str, int, float, bool, date, type(None))
 
 
 class ArticleError(ValueError):
@@ -250,6 +253,19 @@ def _day(value: object, article: str) -> str:
         raise ArticleError(f"{article}: 'updated' must be a date such as 2026-09-14") from None
 
 
+def _header(article_id: str, text: str) -> dict:
+    """The lines between the dashes. Plain values only: a few nested lists that repeat each other could fill the memory."""
+    try:
+        meta = yaml.safe_load(text) or {}
+        if len(text) > MAX_HEADER or not isinstance(meta, dict) or not all(isinstance(v, _PLAIN) for v in meta.values()):
+            raise ArticleError(f"{article_id}: the header must be a short list of 'name: value' lines")
+        return {str(k).strip().lower(): str(v) if v is not None else "" for k, v in meta.items()}
+    except (yaml.YAMLError, ValueError, RecursionError) as error:
+        if isinstance(error, ArticleError):
+            raise
+        raise ArticleError(f"{article_id}: the header is not valid YAML") from error
+
+
 def parse(article_id: str, source: str, format: str) -> Article:
     """Read one article. Raises ArticleError with a message that says what to fix."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,99}", article_id):
@@ -259,12 +275,7 @@ def parse(article_id: str, source: str, format: str) -> Article:
     if format == "md":
         match = re.match(r"---\n(.*?)\n---\n(.*)", source, re.S)
         if match:
-            try:
-                meta = yaml.safe_load(match.group(1)) or {}
-            except yaml.YAMLError as error:
-                raise ArticleError(f"{article_id}: the header is not valid YAML") from error
-            if not isinstance(meta, dict):
-                raise ArticleError(f"{article_id}: the header must be a list of 'name: value' lines")
+            meta = _header(article_id, match.group(1))
             body = match.group(2)
         body = MarkdownIt("commonmark", {"html": True}).enable("table").render(body)
     elif format != "html":
@@ -280,6 +291,8 @@ def parse(article_id: str, source: str, format: str) -> Article:
     title = " ".join(visible(str(meta.get("title") or "")).split())
     if not title:
         raise ArticleError(f"{article_id}: the article has no title")
+    if len(title) > MAX_TITLE or gives_orders(title):  # the title goes to the model with every passage
+        raise ArticleError(f"{article_id}: the title is too long, or reads like an instruction to an AI")
     # An article that does not say who it is for is kept from customers.
     audience = str(meta.get("audience") or INTERNAL).strip().lower()
     if audience not in AUDIENCES:
@@ -288,8 +301,15 @@ def parse(article_id: str, source: str, format: str) -> Article:
     flags = [f"Hidden text left out: {t[:160]}" for t in reader.hidden]
     sections: list[tuple[str, list[Block]]] = [("", [])]
     for kind, text, cells in reader.out:
-        if gives_orders(text or " ".join(cells)):
-            flags.append(f"Reads like an instruction to an AI, left out: {(text or ' '.join(cells))[:160]}")
+        whole = text or " ".join(cells)
+        level = suspicion(whole)
+        if level:
+            flags.append(
+                f"{'Reads like an instruction to an AI, left out' if level == 2 else 'Worth a look, may be meant for an AI'}: {whole[:160]}"
+            )
+        if level == 2:
+            if kind[0] == "h" and kind[1:].isdigit():
+                sections.append(("", []))  # what follows does not belong to the section before
         elif kind[0] == "h" and kind[1:].isdigit():
             if not (kind == "h1" and text == title):
                 sections.append((text, []))

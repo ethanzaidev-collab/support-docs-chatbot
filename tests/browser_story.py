@@ -10,6 +10,8 @@ would, and stops with an error at the first thing that is not as it should be.
 from __future__ import annotations
 
 import argparse
+import html
+import json
 import os
 import re
 import subprocess
@@ -200,6 +202,68 @@ def staff(story: Story) -> None:
     page.close()
 
 
+PAYLOAD = """<img src=x onerror="window.hit=1"><svg onload="window.hit=1"></svg>'"><script>window.hit=1</script><b>bold</b>"""
+
+
+def markup_as_text(story: Story) -> None:
+    """Markup in every field that somebody can write to. On every page it has to appear as the letters it is made of."""
+
+    def api(method: str, path: str, body: dict, token: str = "") -> dict:
+        headers = {"Content-Type": "application/json"} | ({"Authorization": f"Bearer {token}"} if token else {})
+        request = urllib.request.Request(f"http://127.0.0.1:{APP}{path}", json.dumps(body).encode(), headers, method=method)
+        return json.load(urllib.request.urlopen(request, timeout=10))
+
+    started = api("POST", "/api/chat", {"message": f"Unknown quux {PAYLOAD}"})  # before any article knows these words
+    api("POST", "/api/handoff", {"conversation": started["conversation"], "contact": ""})
+    as_text = html.escape(PAYLOAD)
+    for name, days in (("zorbles", 14), ("zorble-notes", 30)):  # two articles that contradict each other
+        source = f"<title>Zorbles {as_text} {name}</title><meta name=audience content=public><meta name=updated content=2026-01-{days}>"
+        source += f"<meta name=category content='{as_text}'><h2>Zorble time {as_text}</h2><p>A zorble return is possible within {days} days {as_text}.</p>"
+        source += f"<ul><li>Zorble item {as_text}</li></ul><table><tr><th>Zorble {as_text}</th><th>B</th></tr><tr><td>{as_text}</td><td>{as_text}</td></tr></table>"
+        source += f"<p hidden>{as_text}</p>"
+        api("PUT", f"/api/desk/articles/{name}", {"source": source, "format": "html", "version": 0}, TOKENS["ADMIN_TOKEN"])
+
+    def clean(page: Page, where: str) -> None:
+        page.wait_for_timeout(250)
+        for frame in page.frames:
+            made = frame.evaluate(
+                "window.hit !== undefined || document.querySelectorAll('img, b, svg[onload], script:not([src])').length > 0"
+            )
+            check(f"markup stays text: {where}", not made)
+
+    page = story.page(900, 700)
+    page.goto(f"http://127.0.0.1:{APP}/embed")
+    page.locator(".welcome").wait_for()
+    reply = ask(page, f"Is a zorble return possible? {PAYLOAD}")
+    check("the payload is on the page at all", "window.hit" in page.locator("#log").inner_text())
+    if page.locator(".cite").count():
+        page.locator(".cite").first.click()
+        page.locator("#source .doc").wait_for()
+        check("and in the article next to it", "window.hit" in page.locator("#source").inner_text())
+    else:
+        check(f"the question is answered: {reply}", False)
+    clean(page, "chat and article")
+    page.close()
+
+    page = sign_in(story, TOKENS["ADMIN_TOKEN"])
+    for label in page.locator("#nav button").all_inner_texts():
+        page.locator("#nav button", has_text=label.splitlines()[0]).first.click()
+        page.locator("#main > h1, .ask-page").first.wait_for()
+        page.wait_for_timeout(250)
+        for summary in page.locator("#main summary").all()[:6]:
+            summary.click()
+        name = label.splitlines()[0]
+        if name in ("Tickets", "Conversations", "Content gaps", "Contradictions", "Articles"):
+            check(f"the payload is on the page: {name}", "window.hit" in page.locator("#main").inner_text())
+        clean(page, name)
+    page.locator("#nav button", has_text="Articles").click()
+    page.fill(".search", "zorble")
+    page.locator(".doc-title").first.click()
+    page.locator(".paper .doc").wait_for()
+    clean(page, "article editor and preview")
+    page.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--shots", type=Path, help="save a picture of each step here")
@@ -216,6 +280,7 @@ def main() -> None:
             story = Story(browser, shots)
             customer(story)
             staff(story)
+            markup_as_text(story)
             check(f"no errors in the browser {story.errors or ''}", not story.errors)
         finally:
             process.terminate()

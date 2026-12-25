@@ -7,10 +7,14 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
+from supportbot.__main__ import forget_old
+from supportbot.assistant import Assistant
 from supportbot.gaps import Asked, group
-from supportbot.limits import MAX_CALLERS, Limiter
+from supportbot.limits import MAX_CALLERS, Limiter, network
+from supportbot.offline import OfflineLLM
 from supportbot.redact import redact
 from supportbot.retrieval import Retriever
+from supportbot.settings import Settings
 from supportbot.viewer import CUSTOMER
 from supportbot.vocabulary import Vocabulary
 from supportbot.web import create_app
@@ -57,6 +61,86 @@ def test_the_daily_cap_counts_everybody(full_library, make_assistant, settings):
     app = create_app(make_assistant(full_library), full_library, replace(settings, daily_limit="2/86400"))
     codes = [TestClient(app, client=(f"10.0.0.{n}", 1)).post("/api/chat", json={"message": "refund"}).status_code for n in range(3)]
     assert codes == [200, 200, 429]
+
+
+def test_one_address_cannot_use_up_the_day_for_everybody(full_library, make_assistant, settings):
+    app = create_app(make_assistant(full_library), full_library, replace(settings, daily_limit="30/86400"))
+    greedy = [TestClient(app, client=("10.0.0.1", 1)).post("/api/chat", json={"message": "refund"}).status_code for _ in range(5)]
+    assert greedy == [200, 200, 200, 429, 429]
+    assert TestClient(app, client=("10.0.0.2", 1)).post("/api/chat", json={"message": "refund"}).status_code == 200
+    agent = {"Authorization": f"Bearer {settings.agent_token}"}  # a team shares one office address
+    assert TestClient(app, client=("10.0.0.1", 1)).post("/api/chat", json={"message": "refund"}, headers=agent).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "a, b, same",
+    [
+        ("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", True),
+        ("2001:db8:1:2::1", "2001:db8:1:3::1", False),
+        ("10.0.0.1", "10.0.0.2", False),
+        ("::ffff:10.0.0.1", "10.0.0.1", True),
+        ("::ffff:10.0.0.1", "::ffff:10.0.0.2", False),
+        ("testclient", "testclient", True),
+    ],
+)
+def test_who_counts_as_one_caller(a, b, same):
+    assert (network(a) == network(b)) is same
+
+
+# --- the size of a request -----------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def client(full_library):
+    settings = Settings(rate_limit="off", daily_limit="off", admin_token="a" * 24)
+    bot = Assistant(full_library.store, Retriever(full_library.store, None, VOCABULARY), OfflineLLM(VOCABULARY), "Rosterwren")
+    return TestClient(create_app(bot, full_library, settings))
+
+
+@pytest.mark.parametrize("path, size, status", [("/api/chat", 15_900, 422), ("/api/chat", 16_100, 413), ("/api/desk/import", 1_600_000, 413),
+                                                ("/api/desk/import", 100_000, 401), ("/api/handoff", 20_000, 413), ("/nowhere", 20_000, 413)])  # fmt: skip
+def test_a_large_request_is_refused_unread(client, path, size, status):
+    assert client.post(path, content=b"x" * size, headers={"Content-Type": "application/json"}).status_code == status
+
+
+def test_the_size_is_counted_when_nobody_announces_it(client):
+    sent = []
+
+    def endless():
+        while len(sent) < 1000:
+            sent.append(1)
+            yield b"x" * 10_000
+
+    assert client.post("/api/chat", content=endless()).status_code == 413
+
+
+def test_the_longest_question_still_fits(client):
+    assert client.post("/api/chat", json={"message": "\U0001f600" * 1000}).status_code == 200  # twelve bytes each, as JSON
+
+
+# --- old conversations ---------------------------------------------------------------------------------
+
+
+def test_old_conversations_are_deleted_while_the_server_runs(store):
+    store.start("old", CUSTOMER, "2020-01-01T00:00:00+00:00")
+    store.start("new", CUSTOMER, "2999-01-01T00:00:00+00:00")
+    pauses = []
+    forget_old(store, 90, pauses.append, times=2)
+    assert store.conversation("old", CUSTOMER) is None and store.conversation("new", CUSTOMER) is not None
+    assert pauses == [3600, 3600]
+
+
+def test_a_database_that_is_away_does_not_end_the_clean_up():
+    class Away:
+        calls = 0
+
+        def forget_before(self, moment):
+            self.calls += 1
+            raise OSError("gone")
+
+    away = Away()
+    forget_old(away, 90, lambda seconds: None, times=3)
+    assert away.calls == 3
 
 
 def test_guessing_tokens_is_slowed_down(full_library, make_assistant, settings):

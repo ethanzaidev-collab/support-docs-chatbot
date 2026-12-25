@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import threading
 from collections.abc import Iterator, Sequence
@@ -49,9 +50,17 @@ class Conversation:
     turns: tuple[Turn, ...]
 
 
+_UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
 def reference(conversation_id: str) -> str:
     """A name for a conversation that is safe to show to staff: the id itself would let its holder continue it."""
     return hashlib.sha256(conversation_id.encode()).hexdigest()[:12]
+
+
+def _storable(value: object) -> object:
+    """Neither database takes every string: no NUL in one, no half of a surrogate pair in the other."""
+    return _UNSTORABLE.sub("\ufffd", value) if isinstance(value, str) else value
 
 
 def _sections_json(article: Article) -> str:
@@ -146,7 +155,7 @@ class Store:
         con = self._connection()
 
         def run(sql: str, params: Sequence = ()) -> list[tuple]:
-            cursor = con.execute(self._sql(sql), tuple(params))
+            cursor = con.execute(self._sql(sql), tuple(map(_storable, params)))
             return cursor.fetchall() if cursor.description else []
 
         try:
@@ -198,6 +207,7 @@ class Store:
         texts = [f"{c.title}\n{c.heading}\n{c.text}" for c in chunks]
         vectors = embed(texts) if embed and texts else [None] * len(texts)
         with self._transaction(write=True) as run:
+            self._bump(run)
             known = run("SELECT version, origin_hash FROM articles WHERE id = ?", (article.id,))
             if expected is not None and expected != (known[0][0] if known else 0):
                 raise Outdated
@@ -221,12 +231,12 @@ class Store:
                     (*(getattr(replace(chunk, version=version), f) for f in _CHUNK_FIELDS), position,
                      None if vector is None else self._pack(vector)),
                 )  # fmt: skip
-            self._bump(run)
         return replace(article, version=version)
 
     def remove(self, article_id: str, retire: bool = False) -> bool:
         """Delete an article and its passages. A retired one stays away until its file changes."""
         with self._transaction(write=True) as run:
+            self._bump(run)
             known = run("SELECT origin_hash FROM articles WHERE id = ?", (article_id,))
             if known and retire:
                 run(
@@ -235,7 +245,6 @@ class Store:
                 )
             run("DELETE FROM chunks WHERE article = ?", (article_id,))
             run("DELETE FROM articles WHERE id = ?", (article_id,))
-            self._bump(run)
         return bool(known)
 
     def retired(self) -> dict[str, str]:
@@ -249,11 +258,11 @@ class Store:
 
     def dismiss(self, key: str, undo: bool, now: str) -> None:
         with self._transaction(write=True) as run:
+            self._bump(run)
             if undo:
                 run("DELETE FROM dismissed WHERE key = ?", (key,))
             else:
                 run("INSERT INTO dismissed (key, noted) VALUES (?, ?) ON CONFLICT (key) DO NOTHING", (key, now))
-            self._bump(run)
 
     def embed_all(self, embed) -> int:
         """Give every chunk a new vector, after the embedding model changed. Returns how many."""
@@ -261,12 +270,14 @@ class Store:
             rows = run("SELECT id, title, heading, text FROM chunks ORDER BY id")
         vectors = embed([f"{r[1]}\n{r[2]}\n{r[3]}" for r in rows]) if embed and rows else [None] * len(rows)
         with self._transaction(write=True) as run:
+            self._bump(run)
             for row, vector in zip(rows, vectors, strict=True):
                 run("UPDATE chunks SET embedding = ? WHERE id = ?", (None if vector is None else self._pack(vector), row[0]))
-            self._bump(run)
         return len(rows)
 
     def _bump(self, run) -> None:
+        """First in every transaction that changes articles: the row stays locked until it ends, so changes queue up.
+        Without that, two people who save one article at the same moment end in a deadlock on PostgreSQL."""
         run("UPDATE meta SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT) WHERE key = 'revision'")
 
     # --- knowledge base: reading, always as somebody --------------------------------------------------

@@ -6,14 +6,16 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .assistant import MAX_QUESTION, Assistant, TooLong, UnknownConversation
 from .desk import desk_routes
 from .documents import Article
 from .library import Library
-from .limits import Limiter
+from .limits import Limiter, network
+from .screen import visible
 from .settings import Settings
 from .viewer import ADMIN, AGENT, CUSTOMER, Viewer
 
@@ -29,6 +31,34 @@ FILES = {
     "source-serif-4.woff2": "font/woff2",
     "icon.svg": "image/svg+xml",
 }
+
+
+class BodyLimit:
+    """Refuses a request that is larger than anything this API takes, before it is read into memory."""
+
+    def __init__(self, app, customers: int = 16_000, staff: int = 1_500_000) -> None:
+        self.app, self.customers, self.staff = app, customers, staff
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
+            return await self.app(scope, receive, send)
+        limit = self.staff if scope["path"].startswith("/api/desk/") else self.customers
+        parts, size, more = [], 0, True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return None
+            parts.append(message.get("body", b""))
+            size += len(parts[-1])
+            if size > limit:
+                return await JSONResponse({"detail": "This request is too large."}, 413)(scope, receive, send)
+            more = message.get("more_body", False)
+        whole = [{"type": "http.request", "body": b"".join(parts), "more_body": False}]
+
+        async def again():
+            return whole.pop() if whole else await receive()
+
+        return await self.app(scope, again, send)
 
 
 class ChatRequest(BaseModel):
@@ -71,11 +101,12 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
     app = FastAPI(title="Support docs chatbot", docs_url=None, redoc_url=None, openapi_url=None)
     tokens = [(token, viewer) for token, viewer in ((settings.agent_token, AGENT), (settings.admin_token, ADMIN)) if token]
     questions, everyone = Limiter.parse(settings.rate_limit), Limiter.parse(settings.daily_limit)
+    one_caller = everyone.share(10)
     reads, handoffs, wrong_tokens = Limiter(120, 60), Limiter(5, 300), Limiter(10, 300)
 
     def caller(request: Request) -> str:
         """The address the connection comes from. Behind a proxy, start uvicorn so that it reads the proxy's header."""
-        return request.client.host if request.client else "unknown"
+        return network(request.client.host) if request.client else "unknown"
 
     def allow(limiter: Limiter, who: str) -> None:
         wait = limiter.wait(who)
@@ -98,6 +129,8 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
 
     As = Annotated[Viewer, Depends(viewer)]
 
+    app.add_middleware(BodyLimit)
+
     @app.middleware("http")
     async def headers(request: Request, call_next) -> Response:
         response = await call_next(request)
@@ -105,6 +138,13 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers.setdefault("Cache-Control", "no-store")
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def wrong_form(request: Request, error: RequestValidationError) -> Response:
+        """Says which field is wrong, and does not send back what was in it."""
+        first = error.errors()[0]
+        field = visible(".".join(str(part) for part in first["loc"][1:]))[:80]
+        return JSONResponse({"detail": f"{field}: {first['msg']}" if field else str(first["msg"])}, 422)
 
     @app.get("/healthz")
     def health() -> dict:
@@ -117,6 +157,8 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
     @app.post("/api/chat")
     def chat(body: ChatRequest, who: As, request: Request) -> dict:
         allow(questions, caller(request))
+        if not who.staff:
+            allow(one_caller, caller(request))
         allow(everyone, "everyone")  # a cap on what the model can cost in a day, whoever is asking
         try:
             conversation, reply = assistant.ask(body.message, who, body.conversation)
