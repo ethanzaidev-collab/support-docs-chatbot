@@ -419,10 +419,16 @@ class Store:
         return True
 
     def forget_before(self, moment: str) -> int:
-        """Delete conversations that started before a moment, with their turns and tickets."""
+        """Delete conversations that started before a moment, with their turns and tickets.
+
+        One stays while somebody still waits for a person: its ticket is open, and exists only here. A ticket
+        that went to another system is worked on there, and nobody closes the copy.
+        """
+        old = """started < ? AND NOT EXISTS (SELECT 1 FROM tickets k WHERE k.conversation = conversations.id
+                 AND k.status = 'open' AND substr(k.delivery, 1, 5) <> 'sent:')"""
         with self._transaction(write=True) as run:
-            gone = run("SELECT COUNT(*) FROM conversations WHERE started < ?", (moment,))[0][0]
-            run("DELETE FROM conversations WHERE started < ?", (moment,))
+            gone = run(f"SELECT COUNT(*) FROM conversations WHERE {old}", (moment,))[0][0]
+            run(f"DELETE FROM conversations WHERE {old}", (moment,))
         return gone
 
     # --- tickets --------------------------------------------------------------------------------------
@@ -444,7 +450,7 @@ class Store:
         with self._transaction() as run:
             rows = run(
                 f"""SELECT t.id, t.opened, t.status, t.delivery, t.body, c.ref FROM tickets t JOIN conversations c ON c.id = t.conversation
-                    {where} ORDER BY t.opened DESC, t.id LIMIT 200""",
+                    {where} ORDER BY CASE WHEN t.status = 'open' THEN 0 ELSE 1 END, t.opened DESC, t.id LIMIT 500""",
                 params,
             )
         return [{"id": r[0], "opened": r[1], "status": r[2], "delivery": r[3], "conversation": r[5], **json.loads(r[4])} for r in rows]

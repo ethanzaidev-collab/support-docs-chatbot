@@ -262,3 +262,13 @@ def test_sources_are_numbered_in_reading_order(store, make_assistant):
     _, reply = make_assistant(library, llm).ask("refund", CUSTOMER)
     assert [[c["source"] for c in s["cites"]] for s in reply["sentences"]] == [[1], [2, 1]]
     assert [(s["n"], s["article"]) for s in reply["sources"]] == [(1, "c"), (2, "a")]
+
+
+def test_no_second_try_for_somebody_who_has_waited_long_enough(full_library, make_assistant, monkeypatch):
+    wrong = json.dumps({"action": "answer", "sentences": [{"text": "You have 99 days for a refund.", "cites": [1]}]})
+    question = "How long do I have to get a refund on a monthly plan?"
+    for within, calls in ((20.0, 2), (-1.0, 1)):
+        monkeypatch.setattr("supportbot.assistant.SECOND_TRY_WITHIN", within)
+        llm = ScriptedLLM(wrong)
+        _, reply = make_assistant(full_library, llm).ask(question, CUSTOMER)
+        assert len(llm.prompts) == calls and reply["reason"] == "not_supported"

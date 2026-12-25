@@ -26,6 +26,7 @@ Progress = Callable[[dict], object]
 PASSAGES = 6
 MAX_QUESTION = 1000
 MAX_TURNS = 40
+SECOND_TRY_WITHIN = 20.0  # seconds since the question came in; after that the customer has waited long enough
 EMAIL = re.compile(r"[\w.+%-]{1,64}@[\w-]+(?:\.[\w-]+)+")
 
 # Written here, not by the model: what the bot says when it does not answer is a promise to the customer.
@@ -76,7 +77,7 @@ class Assistant:
         started = time.monotonic()
         progress({"step": "search"})
         standalone = self._standalone(message, conversation.turns)
-        reply, trace = self._answer(standalone, viewer, conversation.turns, progress)
+        reply, trace = self._answer(standalone, viewer, conversation.turns, progress, started)
         if removed:
             reply["removed"] = removed
         trace |= {"model": self.llm.name, "search": self.retriever.mode, "ms": round((time.monotonic() - started) * 1000)}
@@ -106,7 +107,10 @@ class Assistant:
         question = " ".join(visible(question).split())[:MAX_QUESTION] if isinstance(question, str) else ""
         return question or message
 
-    def _answer(self, question: str, viewer: Viewer, turns: tuple[Turn, ...], progress: Progress = lambda event: None) -> tuple[dict, dict]:
+    def _answer(
+        self, question: str, viewer: Viewer, turns: tuple[Turn, ...], progress: Progress = lambda event: None, began: float | None = None
+    ) -> tuple[dict, dict]:
+        began = time.monotonic() if began is None else began  # when the customer started to wait
         hits = self.retriever.search(question, viewer, PASSAGES)
         trace: dict = {"hits": [[h.chunk.id, h.chunk.version, round(h.score, 3)] for h in hits], "withheld": [], "attempts": 0}
         if not hits:
@@ -114,7 +118,7 @@ class Assistant:
         progress({"step": "read", "titles": list(dict.fromkeys(h.chunk.title for h in hits))})
         may_clarify = not (turns and turns[-1].reply["kind"] == "clarify")  # ask back once, then answer
         try:
-            checked = self._checked(answer_prompt(question, hits, may_clarify), hits, may_clarify, trace, progress)
+            checked = self._checked(answer_prompt(question, hits, may_clarify), hits, may_clarify, trace, progress, began)
         except ModelError as error:
             log.warning("No reply from the model: %s", error)
             return self._no_answer("unavailable"), trace | {"error": str(error)}
@@ -126,7 +130,7 @@ class Assistant:
             return self._shown(checked, hits), trace
         return self._no_answer("not_supported"), trace
 
-    def _checked(self, prompt: str, hits: list[Hit], may_clarify: bool, trace: dict, progress: Progress) -> Checked:
+    def _checked(self, prompt: str, hits: list[Hit], may_clarify: bool, trace: dict, progress: Progress, began: float) -> Checked:
         """The model's reply after the checks. A reply with something wrong in it gets one more try, with the reasons."""
         system = ANSWER_SYSTEM.format(brand=self.brand)
 
@@ -144,7 +148,7 @@ class Assistant:
             return raw, checked, problems
 
         raw, first, problems = attempt(prompt)
-        if not problems:
+        if not problems or time.monotonic() - began > SECOND_TRY_WITHIN:
             return first
         progress({"step": "again"})
         try:

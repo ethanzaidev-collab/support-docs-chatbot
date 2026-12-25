@@ -6,25 +6,32 @@ handled. They do not show that a real account works; that is a live check, not a
 from __future__ import annotations
 
 import inspect
+import socket
+import time
 from types import SimpleNamespace as Thing
 
+import httpx
 import pytest
 
+import supportbot.llm as llm_module
 from supportbot.llm import AnthropicLLM, ModelError, OpenAILLM, make_llm
 from supportbot.prompts import ANSWER_SCHEMA, REWRITE_SCHEMA
 
 
 def fake(real, reply):
-    """A stand-in for an SDK method that refuses arguments the real one does not have."""
+    """A stand-in for an SDK method that refuses arguments the real one does not have. A list is one reply for each call."""
     signature = inspect.signature(real)
 
     def call(**arguments):
         signature.bind(**arguments)
         call.sent = arguments
-        if isinstance(reply, Exception):
-            raise reply
-        return reply
+        call.times += 1
+        now = reply.pop(0) if isinstance(reply, list) else reply
+        if isinstance(now, Exception):
+            raise now
+        return now
 
+    call.times = 0
     return call
 
 
@@ -86,6 +93,61 @@ def test_sdk_errors_do_not_escape_or_carry_their_text(claude, gpt):
         with pytest.raises(ModelError) as caught:
             llm(error).complete("s", "u", ANSWER_SCHEMA)
         assert "sk-123" not in str(caught.value)
+
+
+def failures(sdk) -> dict:
+    request = httpx.Request("POST", "https://api.example/")
+
+    def status(code: int, kind) -> Exception:
+        return kind("text", response=httpx.Response(code, request=request), body=None)
+
+    return {
+        "slow": sdk.APITimeoutError(request=request),
+        "unreachable": sdk.APIConnectionError(request=request),
+        "busy": status(429, sdk.RateLimitError),
+        "broken": status(529, sdk.InternalServerError),
+        "wrong key": status(401, sdk.AuthenticationError),
+    }
+
+
+@pytest.mark.parametrize("why, calls", [("slow", 1), ("unreachable", 2), ("busy", 2), ("broken", 2), ("wrong key", 1)])
+def test_a_second_call_only_after_a_failure_that_may_pass(claude, gpt, monkeypatch, why, calls):
+    """And not after one that ran out of time: the customer has waited for that already."""
+    import anthropic
+    import openai
+
+    monkeypatch.setattr(llm_module, "PAUSE", 0)
+    good = {
+        claude: Thing(stop_reason="end_turn", content=[Thing(type="text", text="{}")]),
+        gpt: Thing(status="completed", output_text="{}"),
+    }
+    for make, sdk, method in ((claude, anthropic, ("messages", "create")), (gpt, openai, ("responses", "create"))):
+        llm = make([failures(sdk)[why], good[make]])
+        call = getattr(getattr(llm._client, method[0]), method[1])
+        if calls == 2:
+            assert llm.complete("s", "u", ANSWER_SCHEMA) == "{}"
+        else:
+            with pytest.raises(ModelError):
+                llm.complete("s", "u", ANSWER_SCHEMA)
+        assert call.times == calls
+        twice = make([failures(sdk)[why]] * 3)
+        with pytest.raises(ModelError):
+            twice.complete("s", "u", ANSWER_SCHEMA)
+        assert getattr(getattr(twice._client, method[0]), method[1]).times == calls
+
+
+def test_a_model_that_never_answers_is_given_up(monkeypatch):
+    """The real SDKs, against a server on this computer that takes the question and stays silent."""
+    monkeypatch.setattr(llm_module, "CALL_SECONDS", 0.4)
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        for name in ("ANTHROPIC", "OPENAI"):
+            monkeypatch.setenv(f"{name}_API_KEY", "not-a-real-key")
+            monkeypatch.setenv(f"{name}_BASE_URL", f"http://127.0.0.1:{silent.getsockname()[1]}")
+        for llm in (AnthropicLLM("a"), OpenAILLM("b")):
+            started = time.monotonic()
+            with pytest.raises(ModelError, match="APITimeoutError"):
+                llm.complete("s", "u", ANSWER_SCHEMA)
+            assert time.monotonic() - started < 2
 
 
 @pytest.mark.parametrize("schema", [ANSWER_SCHEMA, REWRITE_SCHEMA])

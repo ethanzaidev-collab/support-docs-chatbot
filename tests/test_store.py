@@ -176,10 +176,33 @@ def test_old_conversations_are_forgotten_with_everything_that_hangs_on_them(stor
         store.start(name, CUSTOMER, day)
         store.add_turn(name, Turn("q", "q", {"kind": "answer", "sources": [{"article": "a"}]}), {}, day)
         store.open_ticket(f"T-{name}", name, {}, day)
+    store.mark_ticket("T-old", status="solved")
     assert store.forget_before("2026-03-01") == 1
     assert store.conversation("old", CUSTOMER) is None and store.conversation("new", CUSTOMER)
     with store._transaction() as run:
         assert [run(f"SELECT COUNT(*) FROM {table}")[0][0] for table in ("conversations", "turns", "cited", "tickets")] == [1, 1, 1, 1]
+
+
+def test_nobody_who_waits_for_a_person_is_forgotten(store):
+    """A copy of a ticket that went to another system is no reason to keep anything: it is never closed here."""
+    states = {"here": "local", "failed": "failed:status 500", "waiting": "waiting", "there": "sent:zendesk:42", "webhook": "sent:webhook"}
+    for name, delivery in states.items():
+        store.start(name, CUSTOMER, "2026-01-01")
+        store.add_turn(name, Turn("q", "q", {"kind": "no_answer", "reason": "not_in_docs"}), {}, "2026-01-01")
+        store.open_ticket(f"T-{name}", name, {}, "2026-01-01", delivery)
+    assert store.forget_before("2026-03-01") == 2
+    assert {t["id"] for t in store.tickets(AGENT)} == {"T-here", "T-failed", "T-waiting"}
+    store.mark_ticket("T-here", status="solved")
+    assert store.forget_before("2026-03-01") == 1 and store.conversation("here", CUSTOMER) is None
+
+
+def test_open_tickets_come_first_however_old_they_are(store):
+    for day in (1, 2, 3):
+        store.start(f"c{day}", CUSTOMER, "2026-01-01")
+        store.open_ticket(f"T-{day}", f"c{day}", {}, f"2026-01-0{day}")
+    store.mark_ticket("T-2", status="solved")
+    store.mark_ticket("T-3", status="solved")
+    assert [t["id"] for t in store.tickets(AGENT)] == ["T-1", "T-3", "T-2"]
 
 
 def test_people_who_save_one_article_at_once_get_an_answer_each(store):

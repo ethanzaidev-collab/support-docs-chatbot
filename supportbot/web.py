@@ -6,6 +6,7 @@ import contextlib
 import hmac
 import json
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,6 +30,7 @@ from .viewer import ADMIN, AGENT, CUSTOMER, Viewer
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).resolve().parent / "static"
 AT_ONCE = 32  # questions that are worked on at the same time; more of them wait in line
+IN_LINE = 15.0  # seconds a question may wait there
 FILES = {
     "widget.js": "text/javascript",
     "chat.js": "text/javascript",
@@ -101,10 +103,15 @@ class FeedbackRequest(BaseModel):
     helpful: bool
 
 
+class Crowded(RuntimeError):
+    """The question has stood in line for too long."""
+
+
 REFUSALS: dict[type[Exception], tuple[int, str]] = {
     UnknownConversation: (404, "This conversation has ended. Start a new one."),
     TooLong: (409, "This conversation has become very long. Start a new one, or pass it to a person."),
     ValueError: (422, "Type a question first."),
+    Crowded: (503, "A lot of people are asking right now. Please try again in a minute."),
 }
 
 
@@ -200,8 +207,10 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
     # those that serve everything else.
     workers = ThreadPoolExecutor(AT_ONCE, thread_name_prefix="question")
 
-    def answer(body: ChatRequest, who: Viewer, progress: Progress = lambda event: None) -> dict:
+    def answer(body: ChatRequest, who: Viewer, since: float, progress: Progress = lambda event: None) -> dict:
         try:
+            if time.monotonic() - since > IN_LINE:
+                raise Crowded
             conversation, reply = assistant.ask(body.message, who, body.conversation, progress)
             return {"conversation": conversation, "reply": reply}
         finally:
@@ -211,7 +220,7 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
     async def chat(body: ChatRequest, who: As, request: Request) -> dict:
         may_ask(who, request)
         try:
-            return await asyncio.get_running_loop().run_in_executor(workers, answer, body, who)
+            return await asyncio.get_running_loop().run_in_executor(workers, answer, body, who, time.monotonic())
         except tuple(REFUSALS) as error:
             raise HTTPException(*REFUSALS[type(error)]) from None
 
@@ -219,7 +228,7 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
     async def chat_stream(body: ChatRequest, who: As, request: Request) -> Response:
         """The same, with a line of JSON for each step on the way. No sentence is sent before it has been checked."""
         may_ask(who, request)
-        loop, events = asyncio.get_running_loop(), asyncio.Queue()
+        loop, events, since = asyncio.get_running_loop(), asyncio.Queue(), time.monotonic()
 
         def tell(event: dict | None) -> None:
             with contextlib.suppress(RuntimeError):  # the server was stopped in the meantime
@@ -227,7 +236,7 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
 
         def work() -> None:
             try:
-                tell(answer(body, who, tell))
+                tell(answer(body, who, since, tell))
             except tuple(REFUSALS) as error:
                 status, text = REFUSALS[type(error)]
                 tell({"status": status, "detail": text})

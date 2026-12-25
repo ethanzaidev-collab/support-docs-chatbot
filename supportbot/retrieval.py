@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -19,6 +20,7 @@ from .words import BM25, terms
 
 log = logging.getLogger(__name__)
 MODES = ("keyword", "vector", "hybrid")
+REST = 30.0  # seconds without vectors after the embedding service failed
 POOL = 30  # how many candidates each kind of search contributes
 RRF = 60  # the usual constant of reciprocal rank fusion: it keeps one first place from deciding alone
 TITLE_WEIGHT = 2  # a word in the title or heading counts as if it stood in the text twice more
@@ -66,6 +68,7 @@ class Retriever:
         self.store, self.embedder, self.vocabulary = store, embedder, vocabulary or Vocabulary()
         self._indexes: dict[tuple[str, ...], _Index] = {}
         self._lock = threading.Lock()
+        self._resting_until = 0.0
 
     @property
     def mode(self) -> str:
@@ -148,11 +151,15 @@ class Retriever:
         return [Hit(index.chunks[n], scored[n], keyword.get(n), vector.get(n)) for n in best]
 
     def _near(self, question: str, viewer: Viewer) -> list[tuple[str, float]]:
-        """Nothing if the embedding service does not answer: the search then goes on with keywords."""
+        """Nothing if the embedding service does not answer: the search then goes on with keywords, and
+        leaves the service alone for a while, so that not every question has to wait for it."""
+        if time.monotonic() < self._resting_until:
+            return []
         try:
             vector = self.embedder.query(question)
         except Exception as error:
             log.warning("No vector for a question, searching by keywords only: %s", type(error).__name__)
+            self._resting_until = time.monotonic() + REST
             return []
         return self.store.nearest(vector, viewer, POOL)
 

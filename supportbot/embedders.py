@@ -84,16 +84,20 @@ class OpenAIEmbedder:
         self.name = f"openai:{model}"
         self._id = model
         self._client = OpenAI(timeout=30.0, max_retries=2)
+        self._quick = self._client.with_options(timeout=5.0, max_retries=0)  # for a question: keywords alone find most of it too
 
     def passages(self, texts: Sequence[str]) -> np.ndarray:
+        return self._vectors(self._client, texts)
+
+    def _vectors(self, client, texts: Sequence[str]) -> np.ndarray:
         rows: list[list[float]] = []
         for start in range(0, len(texts), 100):
-            reply = self._client.embeddings.create(model=self._id, input=list(texts[start : start + 100]))
+            reply = client.embeddings.create(model=self._id, input=list(texts[start : start + 100]))
             rows += [d.embedding for d in sorted(reply.data, key=lambda d: d.index)]
         return _unit(np.array(rows))
 
     def query(self, text: str) -> np.ndarray:
-        return self.passages([text])[0]
+        return self._vectors(self._quick, [text])[0]
 
     def queries(self, texts: Sequence[str]) -> np.ndarray:
         return self.passages(texts)

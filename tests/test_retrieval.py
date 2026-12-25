@@ -89,9 +89,17 @@ def test_the_current_article_comes_before_what_is_left_of_an_outdated_one(store)
 
 def test_search_goes_on_when_the_embedding_service_does_not_answer(full_library):
     class Down(HashingEmbedder):
+        asked = 0
+
         def query(self, text):
+            Down.asked += 1
             raise ConnectionError("no answer")
 
     question = "How long do I have to get a refund on a monthly plan?"
-    found = Retriever(full_library.store, Down(), VOCABULARY).search(question, CUSTOMER)
+    retriever = Retriever(full_library.store, Down(), VOCABULARY)
+    found = [retriever.search(question, CUSTOMER) for _ in range(3)][-1]
+    assert Down.asked == 1  # the next questions do not wait for it as well
+    retriever._resting_until = 0
+    retriever.search(question, CUSTOMER)
+    assert Down.asked == 2  # but it is not given up for good
     assert [h.chunk.id for h in found] == [h.chunk.id for h in Retriever(full_library.store, None, VOCABULARY).search(question, CUSTOMER)]

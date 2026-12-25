@@ -178,6 +178,14 @@ def test_waiting_questions_do_not_hold_up_everything_else(make_assistant, full_l
         running.join(10)
 
 
+def test_who_stood_in_line_for_too_long_is_told(make_assistant, full_library, settings, monkeypatch):
+    monkeypatch.setattr("supportbot.web.IN_LINE", -1.0)
+    client = TestClient(create_app(make_assistant(full_library), full_library, settings))
+    refused = client.post("/api/chat", json={"message": "How long is the trial?"})
+    assert refused.status_code == 503 and "try again in a minute" in refused.json()["detail"]
+    assert json.loads(client.post("/api/chat/stream", json={"message": "How long is the trial?"}).text)["status"] == 503
+
+
 def test_the_demo_website_follows_the_port_of_the_app():
     """It used to name port 8210 whatever PORT said, and the chat button never appeared."""
     import threading
