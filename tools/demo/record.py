@@ -27,7 +27,7 @@ PYTHON = ROOT / ".venv" / "bin" / "python"
 APP, SITE = "http://127.0.0.1:8210", "http://127.0.0.1:8211"
 TOKENS = {"AGENT_TOKEN": "agent-token-for-the-video", "ADMIN_TOKEN": "admin-token-for-the-video"}
 BAR = 64  # height of the caption, in CSS pixels
-TESTS = os.environ.get("DEMO_TESTS", "1,234")
+TESTS = os.environ.get("DEMO_TESTS", "1,253")
 
 STYLE = """
 #demo-caption { position: fixed; inset: 0 0 auto 0; height: BARpx; display: flex; align-items: center; justify-content: center; padding: 0 32px;
