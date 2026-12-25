@@ -8,6 +8,7 @@ import pytest
 
 from supportbot.conflicts import find, statements
 from supportbot.documents import Chunk
+from supportbot.retrieval import Retriever
 from supportbot.settings import ROOT
 from supportbot.viewer import AGENT, CUSTOMER
 from supportbot.vocabulary import Vocabulary
@@ -71,6 +72,7 @@ UNRELATED = [
     ("The Team plan costs $79 a month.", "The Team plan costs $790 a year."),
     ("You can have up to three billing admins.", "Add up to five email addresses."),
     ("Refunds arrive in 5 to 10 business days.", "You can ask for a refund within 14 days."),
+    ("The Team plan includes 60 staff per workspace.", "The Team plan includes 5 locations per workspace."),
     ("Timesheets are kept for 7 years.", "Timesheets can be edited up to 45 days back."),
 ]  # fmt: skip
 
@@ -91,3 +93,15 @@ def test_reworded_contradictions():
 @pytest.mark.parametrize("pair", UNRELATED)
 def test_different_things_are_not_contradictions(pair):
     assert not seen(*pair)
+
+
+def test_the_current_article_comes_along_when_only_the_outdated_one_is_found(full_library, monkeypatch):
+    """A customer who uses the words of the old article must still get the new figure."""
+    retriever = Retriever(full_library.store, None, VOCABULARY)
+    question = "Texting your team: how many texts you get"
+    with monkeypatch.context() as plain:
+        plain.setattr(Retriever, "_settle", staticmethod(lambda index, hits: hits))
+        assert [h.chunk.article for h in retriever.search(question, CUSTOMER, 1)] == ["texting-your-team-2024"]
+    hits = retriever.search(question, CUSTOMER, 1)
+    assert any("1,000" in h.chunk.text and h.conflicts for h in hits)
+    assert not any("500" in h.chunk.text.replace("5,000", "") for h in hits)

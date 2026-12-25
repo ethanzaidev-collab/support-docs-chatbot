@@ -10,8 +10,7 @@ import numpy as np
 
 from .vocabulary import Vocabulary
 
-ALIKE_WORDS = 0.38  # shared, weighted words between two questions, from 0 to 1
-ALIKE_BOTH = 0.52  # the same, averaged with the likeness of their vectors
+ALIKE = 0.42  # from 0 to 1: shared, weighted words between two questions, averaged with the likeness of their vectors if there are any
 MOST = 500  # the latest questions that are looked at
 
 
@@ -40,11 +39,10 @@ def group(asked: Sequence[Asked], vocabulary: Vocabulary, weight: Callable[[str]
         return []
     meanings = [vocabulary.meaning(a.text) for a in asked]
     likeness = np.array([[_alike(a, b, weight) for b in meanings] for a in meanings])
-    least = ALIKE_WORDS
     if vectors is not None:
         close = np.clip((vectors @ vectors.T - 0.5) / 0.5, 0, 1)  # unrelated questions of this model sit around 0.5
-        likeness, least = (likeness + close) / 2, ALIKE_BOTH
-    groups = _join(likeness, least)
+        likeness = (likeness + close) / 2
+    groups = _join(likeness, ALIKE)
     out = []
     for members in groups:
         middle = max(members, key=lambda n: (float(likeness[n, members].sum()), -len(asked[n].text), -n))

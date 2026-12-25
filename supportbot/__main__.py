@@ -10,7 +10,7 @@ import threading
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .assistant import Assistant
 from .embedders import make_embedder
@@ -49,9 +49,23 @@ def _only_here(host: str) -> bool:
 say = partial(print, flush=True)  # shown at once, also when the output goes to a file
 
 
-class _DemoSite(SimpleHTTPRequestHandler):
-    def log_message(self, *args) -> None:
-        pass
+def demo_site(settings: Settings) -> ThreadingHTTPServer:
+    """A stand-in for a client's website: one page, on another port than the app and so another origin for the browser."""
+    page = (ROOT / "demo_site" / "index.html").read_bytes()
+    page = page.replace(b"http://127.0.0.1:8210", f"http://{settings.host}:{settings.port}".encode())
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            found = self.path.split("?")[0] == "/"
+            self.send_response(200 if found else 404)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(page if found else b"")
+
+        def log_message(self, *args) -> None:
+            pass
+
+    return ThreadingHTTPServer((settings.host, settings.demo_site_port), Handler)
 
 
 def main() -> None:
@@ -84,8 +98,7 @@ def main() -> None:
 
     from .web import create_app
 
-    site = ThreadingHTTPServer((settings.host, settings.demo_site_port), partial(_DemoSite, directory=str(ROOT / "demo_site")))
-    threading.Thread(target=site.serve_forever, daemon=True).start()
+    threading.Thread(target=demo_site(settings).serve_forever, daemon=True).start()
     say(f"Model: {assistant.llm.name}   Search: {assistant.retriever.mode}")
     say(f"Open http://{settings.host}:{settings.demo_site_port} for the demo website with the chat window.")
     say(f"Open http://{settings.host}:{settings.port}/desk for the staff pages.")

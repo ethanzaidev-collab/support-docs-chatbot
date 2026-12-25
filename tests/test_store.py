@@ -11,7 +11,7 @@ from supportbot.embedders import HashingEmbedder
 from supportbot.library import Library
 from supportbot.retrieval import Retriever
 from supportbot.store import PostgresStore, Turn
-from supportbot.viewer import AGENT, CUSTOMER, Viewer
+from supportbot.viewer import ADMIN, AGENT, CUSTOMER, Viewer
 
 from .conftest import ARTICLES
 
@@ -150,3 +150,33 @@ def test_both_databases_find_the_same(full_library, tmp_path):
                 assert [h.chunk.id for h in here.search(question, viewer, 6, mode)] == [
                     h.chunk.id for h in there.search(question, viewer, 6, mode)
                 ], (question, mode)
+
+
+@pytest.mark.parametrize("viewer, allowed", [(CUSTOMER, set()), (AGENT, {"tickets"}), (ADMIN, None)])
+def test_the_store_itself_refuses_what_a_viewer_may_not_read(store, viewer, allowed):
+    """The routes check the role first. This is the second lock, for a route that forgets."""
+    reads = {
+        "tickets": lambda: store.tickets(viewer),
+        "list_conversations": lambda: store.list_conversations(viewer),
+        "read_conversation": lambda: store.read_conversation(viewer, "x"),
+        "unanswered": lambda: store.unanswered(viewer),
+        "list_articles": lambda: store.list_articles(viewer),
+        "totals": lambda: store.totals(viewer),
+    }
+    for name, read in reads.items():
+        if allowed is None or name in allowed:
+            read()
+        else:
+            with pytest.raises(PermissionError):
+                read()
+
+
+def test_old_conversations_are_forgotten_with_everything_that_hangs_on_them(store):
+    for name, day in (("old", "2026-01-01"), ("new", "2026-06-01")):
+        store.start(name, CUSTOMER, day)
+        store.add_turn(name, Turn("q", "q", {"kind": "answer", "sources": [{"article": "a"}]}), {}, day)
+        store.open_ticket(f"T-{name}", name, {}, day)
+    assert store.forget_before("2026-03-01") == 1
+    assert store.conversation("old", CUSTOMER) is None and store.conversation("new", CUSTOMER)
+    with store._transaction() as run:
+        assert [run(f"SELECT COUNT(*) FROM {table}")[0][0] for table in ("conversations", "turns", "cited", "tickets")] == [1, 1, 1, 1]

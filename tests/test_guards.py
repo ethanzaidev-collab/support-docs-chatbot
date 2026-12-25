@@ -114,19 +114,24 @@ def test_ordinary_questions_stay_as_they_are(text):
 @pytest.mark.parametrize(
     "question, article",
     [
-        ("How do I turn on 2FA?", "two-factor"),
-        ("Do you support SSO?", "single-sign-on"),
-        ("How much money back on a monthly plan?", "refunds-monthly"),
-        ("Where can I publish the rota?", "publish-schedule"),
-        ("Can I trade a shift with a colleague?", "shift-swaps"),
-        ("How do I ask for vacation?", "request-time-off"),
-        ("SMS messages are not coming through", "text-messages-missing"),
+        ("Is MFA available?", "two-factor"),
+        ("How do I get a reimbursement?", "refunds-monthly"),
+        ("I need PTO", "request-time-off"),
+        ("my card was rejected", "failed-payments"),
+        ("Can I trade with a teammate?", "shift-swaps"),
+        ("SMS not coming through", "text-messages-missing"),
+        ("How do I log out everywhere?", "sign-in-sessions"),
+        ("wipe the workspace", "data-retention"),
+        ("maximum API calls", "api-limits"),
     ],
 )
 def test_a_customers_own_words_find_the_article(full_library, question, article):
-    """Keywords only, so that it is the vocabulary that is tested."""
-    found = [h.chunk.article for h in Retriever(full_library.store, None, VOCABULARY).search(question, CUSTOMER, 3)]
-    assert article in found
+    """Keywords only, and each question fails without the vocabulary: that shows it is the vocabulary that helps."""
+
+    def found(vocabulary):
+        return [h.chunk.article for h in Retriever(full_library.store, None, vocabulary).search(question, CUSTOMER, 3)]
+
+    assert article in found(VOCABULARY) and article not in found(None)
 
 
 def test_reading_a_vocabulary(tmp_path):

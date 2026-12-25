@@ -7,6 +7,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from supportbot.library import Library
 from supportbot.prompts import ANSWER_MARK
 from supportbot.retrieval import MODES, Retriever
 from supportbot.viewer import AGENT, CUSTOMER
@@ -131,3 +132,16 @@ def test_a_customer_cannot_continue_or_hand_off_an_agents_conversation(client):
         ("/api/handoff", {"conversation": started["conversation"]}),
     ):
         assert client.post(path, json=body).status_code == 404
+
+
+def test_a_newer_internal_article_does_not_show_through_a_contradiction(store, make_assistant):
+    """The internal article wins for agents. Customers must not even learn that something contradicts their answer."""
+    library = Library(store, None)
+    for name, audience, days, year in (("refunds", "public", 7, 2024), ("secret-refunds", "internal", 14, 2026)):
+        text = f"You can ask for a refund within {days} days of the charge."
+        library.edit(name, f"---\ntitle: Refunds\naudience: {audience}\nupdated: {year}-01-01\n---\n{text}\n", "md")
+    bot = make_assistant(library)
+    _, customer = bot.ask("refund within how many days of the charge", CUSTOMER)
+    _, agent = bot.ask("refund within how many days of the charge", AGENT)
+    assert "7 days" in customer["sentences"][0]["text"] and customer["notices"] == [] and "14 days" not in json.dumps(customer)
+    assert "14 days" in agent["sentences"][0]["text"] and "7 days" in agent["notices"][0]["text"]

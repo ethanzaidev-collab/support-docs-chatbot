@@ -74,11 +74,24 @@ def test_common_headers(client):
 
 
 def test_the_page_never_inserts_markup():
-    for name in ("chat.ts", "loader.ts"):
-        code = re.sub(r"//.*", "", (ROOT / "widget" / "src" / name).read_text())
+    files = list((ROOT / "widget" / "src").glob("*.ts"))
+    assert len(files) >= 7
+    for file in files:
+        code = re.sub(r"//.*", "", file.read_text())
         assert not re.search(
             r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|createContextualFragment|srcdoc|\.href\b", code
-        )
+        ), file.name
+
+
+def test_everything_a_page_asks_for_is_served(client):
+    for page in ("/embed", "/desk"):
+        wanted = re.findall(r'(?:src|href)="(/[^"]+)"', client.get(page).text)
+        assert wanted
+        for path in wanted:
+            found = client.get(path)
+            assert found.status_code == 200 and found.content, path
+            for font in re.findall(r'url\("(/[^"]+)"\)', found.text if path.endswith(".css") else ""):
+                assert client.get(font).headers["content-type"] == "font/woff2"
 
 
 @pytest.mark.parametrize(
@@ -105,3 +118,20 @@ def test_every_setting_is_in_the_example_file():
     documented = set(re.findall(r"^#? ?([A-Z_]+)=", (ROOT / ".env.example").read_text(), re.M))
     code = "".join((ROOT / "supportbot" / f).read_text() for f in ("settings.py", "llm.py"))
     assert set(re.findall(r'(?:text\(|env\.get\(|environ\.get\()"([A-Z_]+)"', code)) <= documented
+
+
+def test_the_demo_website_follows_the_port_of_the_app():
+    """It used to name port 8210 whatever PORT said, and the chat button never appeared."""
+    import threading
+    import urllib.request
+
+    from supportbot.__main__ import demo_site
+
+    server = demo_site(Settings(port=9999, demo_site_port=0))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        page = urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/").read().decode()
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert 'src="http://127.0.0.1:9999/widget.js"' in page and "8210" not in page

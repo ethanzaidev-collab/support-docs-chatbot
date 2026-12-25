@@ -25,6 +25,9 @@ FILES = {
     "base.css": "text/css",
     "chat.css": "text/css",
     "desk.css": "text/css",
+    "schibsted-grotesk.woff2": "font/woff2",
+    "source-serif-4.woff2": "font/woff2",
+    "icon.svg": "image/svg+xml",
 }
 
 

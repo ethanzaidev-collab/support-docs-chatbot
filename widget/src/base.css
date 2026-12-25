@@ -1,0 +1,60 @@
+/* Two voices: what the help center says is set in the serif, everything the bot or the page says is not.
+   Two tools: the yellow marker always means "this is the evidence", red "this must not go out". */
+@font-face { font-family: "Schibsted Grotesk"; src: url("/schibsted-grotesk.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Source Serif 4"; src: url("/source-serif-4.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+
+:root {
+  --ink: #1b2036;
+  --muted: #59607a;
+  --line: #d3d8e4;
+  --ground: #eef0f6;
+  --paper: #ffffff;
+  --pen: #2a3c9b;
+  --pen-dark: #1f2d78;
+  --marker: #ffe04a;
+  --stamp: #b3232e;
+  --says: "Schibsted Grotesk", system-ui, sans-serif;
+  --docs: "Source Serif 4", Georgia, serif;
+  font: 400 15px/1.5 var(--says);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; background: var(--paper); }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+p, li, dt, dd, span, strong, h1, h2, h3 { overflow-wrap: anywhere; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.primary { min-height: 40px; padding: 0 18px; border: 0; border-radius: 6px; background: var(--pen); color: #fff; font-weight: 600; }
+.primary:hover:not(:disabled) { background: var(--pen-dark); }
+.primary:disabled { opacity: .5; }
+.quiet { min-height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 14px; }
+.quiet:hover { background: var(--ground); color: var(--ink); }
+input, textarea, select { border: 1px solid #8b93ab; border-radius: 6px; background: var(--paper); }
+.problem { color: var(--stamp); }
+.note { color: var(--muted); font-size: 14px; }
+.notice { padding: 8px 12px; border-left: 3px solid var(--ink); background: var(--ground); font-size: 14px; }
+.stamp { display: inline-block; padding: 0 6px; border: 1.5px solid var(--stamp); border-radius: 3px; color: var(--stamp); font: 600 12px/18px var(--says); white-space: nowrap; }
+
+/* A help article, as its readers see it */
+.doc { font: 400 16px/1.55 var(--docs); max-width: 68ch; }
+.doc h2 { font-size: 25px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+.doc h3 { margin: 24px 0 6px; font-size: 17px; font-weight: 650; line-height: 1.3; }
+.doc .facts { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; color: var(--muted); font: 14px/1.5 var(--says); }
+.doc .notice { margin-top: 12px; font-family: var(--says); }
+.doc p + p, .doc p + ul, .doc p + ol, .doc ul + p, .doc ol + p, .doc .scroll + p { margin-top: 10px; }
+.doc ol, .doc ul { padding-left: 22px; }
+.doc li + li { margin-top: 4px; }
+.scroll { overflow-x: auto; }
+.doc section:not(:has(> h3)) { margin-top: 14px; }
+.doc table { border-collapse: collapse; font-size: 15px; line-height: 1.4; font-variant-numeric: lining-nums tabular-nums; }
+.doc th, .doc td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.doc th { font: 600 13px/1.35 var(--says); color: var(--muted); vertical-align: bottom; }
+.doc th:last-child, .doc td:last-child { padding-right: 0; }
+mark, .doc tr.hit td { background: var(--marker); color: inherit; }
+mark { padding: 1px 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }

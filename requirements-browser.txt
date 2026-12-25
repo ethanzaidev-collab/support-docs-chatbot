@@ -1,0 +1,3 @@
+# For tests/browser_story.py, which plays the demo story in a real browser.
+-r requirements-dev.txt
+playwright>=1.50

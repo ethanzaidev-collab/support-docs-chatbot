@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import json
+import random
+import re
 
 import pytest
 
-from supportbot.documents import Chunk
+from supportbot.conflicts import statements
+from supportbot.documents import Chunk, chunks_of, parse
+from supportbot.library import FORMATS
 from supportbot.retrieval import Hit
-from supportbot.verify import check, quote
+from supportbot.verify import check, problem, quote
+
+from .conftest import ARTICLES, VOCABULARY
 
 
 def hit(text: str, title: str = "Refunds", **changes) -> Hit:
@@ -106,3 +112,41 @@ def test_clarify():
 def test_the_quote_is_the_matching_part_of_the_passage():
     passage = "Refunds go back to the card.\nThey arrive in 5 to 10 business days, depending on your bank.\nKeep the receipt."
     assert quote("The money arrives in 5 to 10 business days.", passage) == "They arrive in 5 to 10 business days, depending on your bank."
+
+
+# --- the check on words, over every statement of the help center ---------------------------------------
+
+
+@pytest.fixture(scope="module")
+def every_statement():
+    """[(statement, the passage it stands in)] for all 119 articles."""
+    chunks = [c for p in sorted(ARTICLES.rglob("*.*")) for c in chunks_of(parse(p.stem, p.read_text(encoding="utf-8"), FORMATS[p.suffix]))]
+    return [(s, Hit(c, 1.0)) for c in chunks for s in statements(c.text)]
+
+
+def _refused(pairs) -> int:
+    return sum(problem(text, [1], [hit], VOCABULARY) is not None for text, hit in pairs)
+
+
+def test_no_statement_is_refused_with_its_own_source(every_statement):
+    assert len(every_statement) == 713 and _refused(every_statement) == 0
+
+
+def test_statements_with_a_foreign_source_are_refused(every_statement):
+    """702 of 713. The other eleven are short and general, such as a menu path that occurs in both articles."""
+    pick = random.Random(1)
+    hits = list({h.chunk.id: h for _, h in every_statement}.values())
+    foreign = [(s, pick.choice([o for o in hits if o.chunk.article != h.chunk.article])) for s, h in every_statement]
+    assert _refused(foreign) >= 700
+
+
+def test_statements_turned_into_their_opposite_are_refused(every_statement):
+    """222 of 232. What gets through is mostly a double negative, where "nobody can" became "nobody cannot"."""
+
+    def opposite(text: str) -> str:
+        if re.search(r"\b(not|cannot|never|no|nobody|without)\b|n't", text):
+            return re.sub(r"\bcannot\b", "can", re.sub(r"\b(is|are|do|does|will|can|has) not\b", r"\1", text))
+        return re.sub(r"\b(can|is|are|will|has|must|may)\b", r"\1 not", text, count=1)
+
+    turned = [(opposite(s), h) for s, h in every_statement if opposite(s) != s]
+    assert len(turned) == 232 and _refused(turned) >= 220

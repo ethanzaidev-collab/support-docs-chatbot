@@ -10,14 +10,14 @@ const origin = script ? new URL(script.src).origin : "";
 const STYLE = `
 :host { all: initial; }
 button { position: fixed; right: 20px; bottom: 20px; z-index: 2147483000; display: flex; align-items: center; gap: 8px;
-  height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 24px; background: #0b5d57; color: #fff; cursor: pointer;
-  font: 600 15px/1 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(16, 32, 30, .25); }
-button:hover { background: #084842; }
-button:focus-visible { outline: 3px solid #ffe45c; outline-offset: 2px; }
+  height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 24px; background: #2a3c9b; color: #fff; cursor: pointer;
+  font: 600 15px/1 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(20, 24, 50, .25); }
+button:hover { background: #1f2d78; }
+button:focus-visible { outline: 3px solid #ffe04a; outline-offset: 2px; }
 button[hidden], iframe[hidden] { display: none; }
 iframe { position: fixed; right: 20px; bottom: 20px; z-index: 2147483000; width: 400px; height: min(660px, calc(100vh - 40px));
-  border: 0; border-radius: 12px; background: #fff; box-shadow: 0 8px 40px rgba(16, 32, 30, .28); color-scheme: light; }
-iframe.wide { width: min(860px, calc(100vw - 40px)); }
+  border: 0; border-radius: 12px; background: #fff; box-shadow: 0 8px 40px rgba(20, 24, 50, .28); color-scheme: light; }
+iframe.wide { width: min(900px, calc(100vw - 40px)); }
 @media (max-width: 520px) {
   iframe, iframe.wide { inset: 0; width: 100%; height: 100%; border-radius: 0; }
 }`;
