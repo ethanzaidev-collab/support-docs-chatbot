@@ -21,7 +21,7 @@ from .assistant import MAX_QUESTION, Assistant, Progress, TooLong, UnknownConver
 from .desk import desk_routes
 from .documents import Article
 from .files import MAX_FILE
-from .library import Library
+from .library import Library, SearchModelDown
 from .limits import Limiter, network
 from .screen import visible
 from .settings import Settings
@@ -115,6 +115,10 @@ REFUSALS: dict[type[Exception], tuple[int, str]] = {
 }
 
 
+def _refusal(error: Exception) -> tuple[int, str]:
+    return next(answer for kind, answer in REFUSALS.items() if isinstance(error, kind))
+
+
 def article_view(article: Article) -> dict:
     """An article as data. The page builds its own elements from this and never inserts it as HTML."""
     return {
@@ -179,6 +183,11 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
         response.headers.setdefault("Cache-Control", "no-store")
         return response
 
+    @app.exception_handler(SearchModelDown)
+    async def no_vectors(request: Request, error: SearchModelDown) -> Response:
+        log.warning("The search model could not be reached: %s", error)
+        return JSONResponse({"detail": "The search model can't be reached right now, so nothing was saved. Try again in a moment."}, 503)
+
     @app.exception_handler(RequestValidationError)
     async def wrong_form(request: Request, error: RequestValidationError) -> Response:
         """Says which field is wrong, and does not send back what was in it."""
@@ -219,7 +228,7 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
         try:
             return await asyncio.get_running_loop().run_in_executor(workers, answer, body, who, time.monotonic())
         except tuple(REFUSALS) as error:
-            raise HTTPException(*REFUSALS[type(error)]) from None
+            raise HTTPException(*_refusal(error)) from None
 
     @app.post("/api/chat/stream")
     async def chat_stream(body: ChatRequest, who: As, request: Request) -> Response:
@@ -235,7 +244,7 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
             try:
                 tell(answer(body, who, since, tell))
             except tuple(REFUSALS) as error:
-                status, text = REFUSALS[type(error)]
+                status, text = _refusal(error)
                 tell({"status": status, "detail": text})
             except Exception:
                 log.exception("A question could not be answered")

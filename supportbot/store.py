@@ -438,15 +438,41 @@ class Store:
     # --- tickets --------------------------------------------------------------------------------------
 
     def open_ticket(self, ticket_id: str, conversation_id: str, body: dict, now: str, delivery: str = "local") -> tuple[str, dict, bool]:
-        """(id, body, whether it is new). A conversation has one ticket: asking again returns the first, unchanged."""
+        """(id, body, whether it has to be sent on). A conversation has one ticket.
+
+        Asking again with nothing new returns it unchanged. After more questions, or with an address where there
+        was none, the ticket is brought up to date and is open again, also if it had been solved.
+        """
         with self._transaction(write=True) as run:
             run(
                 """INSERT INTO tickets (id, conversation, opened, status, delivery, body) VALUES (?, ?, ?, 'open', ?, ?)
                    ON CONFLICT (conversation) DO NOTHING""",
                 (ticket_id, conversation_id, now, delivery, json.dumps(body)),
             )
-            row = run("SELECT id, body FROM tickets WHERE conversation = ?", (conversation_id,))[0]
-        return row[0], json.loads(row[1]), row[0] == ticket_id
+            found, before = run("SELECT id, body FROM tickets WHERE conversation = ?", (conversation_id,))[0]
+            before = json.loads(before)
+            if found == ticket_id:
+                return found, body, True
+            if before.get("contact") and not body.get("contact"):
+                body = {**body, "contact": before["contact"]}  # an address given earlier stays
+            if body == before:
+                return found, before, False
+            run("UPDATE tickets SET body = ?, status = 'open', delivery = ? WHERE id = ?", (json.dumps(body), delivery, found))
+        return found, body, True
+
+    def claim_ticket(self, ticket_id: str, now: str, stale: str) -> bool:
+        """Whether the caller may send this ticket on: it was not delivered, and nobody else is sending it.
+
+        A claim from before `stale` belonged to a sender that never finished.
+        """
+        with self._transaction(write=True) as run:
+            return bool(
+                run(
+                    """UPDATE tickets SET delivery = ? WHERE id = ? AND delivery NOT LIKE 'sent%'
+                       AND (delivery NOT LIKE 'sending:%' OR delivery < ?) RETURNING id""",
+                    (f"sending:{now}", ticket_id, f"sending:{stale}"),
+                )
+            )
 
     def tickets(self, viewer: Viewer, ticket_id: str | None = None) -> list[dict]:
         self._only(viewer.staff)
@@ -690,7 +716,7 @@ class PostgresStore(Store):
                 except queue.Empty:
                     return self._connect()
                 # Databases are restarted, and firewalls drop quiet connections. One that was idle is asked first.
-                if not con.closed and (time.monotonic() - used < 5 or self._answers(con)):
+                if not con.closed and (time.monotonic() - used < 0.2 or self._answers(con)):
                     return con
                 self._broken(con)
         except BaseException:
@@ -722,6 +748,7 @@ class PostgresStore(Store):
                 self._broken(self._idle.get_nowait()[0])
 
     def _prepare(self, run) -> None:
+        run("SELECT pg_advisory_xact_lock(726240117)")  # several copies of the app may start on a new database at once
         run("CREATE EXTENSION IF NOT EXISTS vector")
         run(f"CREATE SCHEMA IF NOT EXISTS {self.schema}")
 

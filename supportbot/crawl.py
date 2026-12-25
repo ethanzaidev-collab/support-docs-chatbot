@@ -312,6 +312,11 @@ def _site(url: str) -> tuple[str, str]:
 _NOT_PAGES = re.compile(r"\.(?:png|jpe?g|gif|svg|webp|ico|css|js|json|xml|zip|gz|mp4|mp3|webm|woff2?|exe|dmg|docx?|xlsx?|pptx?|pdf)$", re.I)
 
 
+def _under(path: str, folder: str) -> bool:
+    """Whether a path lies in a folder: /help/billing lies under /help, /helpdesk-internal does not."""
+    return path == folder or path.startswith(folder if folder.endswith("/") else f"{folder}/")
+
+
 def visit(start: str, get: Fetch, clock: Callable[[], float] = time.monotonic) -> Visit:
     """Read the pages at and below an address."""
     begun, out = clock(), Visit()
@@ -328,9 +333,7 @@ def visit(start: str, get: Fetch, clock: Callable[[], float] = time.monotonic) -
     robots.parse(rules.body.decode("utf-8", "replace").splitlines() if isinstance(rules, Page) and rules.status == 200 else [])
 
     def wanted(url: str) -> bool:
-        return (
-            _site(url) == _site(start) and urlsplit(url).path.startswith(urlsplit(below).path) and not _NOT_PAGES.search(urlsplit(url).path)
-        )
+        return _site(url) == _site(start) and _under(urlsplit(url).path, urlsplit(below).path) and not _NOT_PAGES.search(urlsplit(url).path)
 
     seen, waiting = {start}, deque([start])
     read: dict[str, Page] = {start: page}

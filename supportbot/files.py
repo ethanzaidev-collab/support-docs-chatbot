@@ -70,6 +70,7 @@ def read_file(name: str, data: bytes) -> Found:
 def read_text(source: str, format: str) -> Found:
     """Markdown and HTML go through the usual reader. A title and a date may be missing here, so they are lent."""
     lent = "Untitled import"
+    source = source.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     if format == "md":
         ready = source if source.startswith("---\n") else f"---\ntitle: {lent}\nupdated: 2000-01-01\n---\n{source}"
     else:
@@ -217,7 +218,7 @@ class _Word:
             return
         blocks.append(Block("header", "", head))
         for row in rows[1:]:
-            named = [f"{h}: {c}" for h, c in zip(head[1:], row[1:], strict=False) if c]
+            named = [f"{h}: {c}" for h, c in zip(head[1:], row[1:], strict=False) if c] + [c for c in row[len(head) :] if c]
             blocks.append(Block("row", f"{row[0]}. {'; '.join(named)}.", row))
 
     def _words(self, element: ElementTree.Element) -> str:

@@ -10,7 +10,7 @@ import re
 import secrets
 import threading
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from difflib import SequenceMatcher
 from functools import partial
 from itertools import zip_longest
@@ -234,6 +234,11 @@ def desk_routes(
             raise HTTPException(404, "There is no such ticket.")
         if found[0]["delivery"].startswith("sent"):
             raise HTTPException(409, "This ticket has already been delivered.")
+        now = datetime.now(UTC)
+        if not store.claim_ticket(
+            ticket_id, now.isoformat(timespec="seconds"), (now - timedelta(seconds=60)).isoformat(timespec="seconds")
+        ):
+            raise HTTPException(409, "Somebody else is sending this ticket right now.")
         assistant.deliver(ticket_id, found[0])
         return store.tickets(who, ticket_id)[0]
 

@@ -33,6 +33,10 @@ _RULES: list[tuple[str, re.Pattern]] = [
 ]
 
 
+# Dates, a year at the start as in a version, and a large number written with spaces.
+_NO_PHONE = re.compile(r"\d{1,2}\.\d{1,2}\.\d{2,4}|^\(?\d{4}[.-]\d{1,2}[.-]|^\d{1,3}(?: \d{3})+$")
+
+
 def _is_card(digits: str) -> bool:
     total = 0
     for n, char in enumerate(reversed(digits)):
@@ -48,6 +52,12 @@ def redact(text: str) -> tuple[str, list[str]]:
 
         def replace(match: re.Match, kind: str = kind) -> str:
             if kind == "card number" and not _is_card(re.sub(r"\D", "", match[0])):
+                return match[0]
+            if kind == "secret key" and not any(
+                len(p) >= 8 and re.search(r"\d", p) and re.search(r"[A-Za-z]", p) for p in re.split(r"[-_]", match[0])
+            ):
+                return match[0]  # "two-factor-authentication-2fa" is long, and a word
+            if kind == "phone number" and _NO_PHONE.search(match[0]):
                 return match[0]
             found.append(kind)
             before = match[1] if kind == "password or code" else ""

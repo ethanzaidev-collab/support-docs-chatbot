@@ -195,7 +195,10 @@ class Assistant:
     # --- passing it to a person -----------------------------------------------------------------------
 
     def hand_off(self, conversation_id: str, viewer: Viewer, contact: str = "") -> tuple[str, dict]:
-        """Open a ticket for a conversation. Asking twice gives the same ticket and delivers it once."""
+        """Open a ticket for a conversation. Asking twice gives the same ticket and delivers it once.
+
+        Asking again after more questions brings the ticket up to date and delivers it again.
+        """
         contact = contact.strip()
         if contact and (len(contact) > 254 or not EMAIL.fullmatch(contact)):
             raise ValueError("The email address is not complete")
@@ -219,8 +222,8 @@ class Assistant:
             "articles_shown": [{"article": a, "title": t} for a, t in read.items()],
         }
         waiting = "waiting" if self.destination else "local"
-        ticket, body, new = self.store.open_ticket(f"T-{secrets.token_hex(4).upper()}", conversation_id, body, _now(), waiting)
-        if new and self.destination:
+        ticket, body, send = self.store.open_ticket(f"T-{secrets.token_hex(4).upper()}", conversation_id, body, _now(), waiting)
+        if send and self.destination:
             self.deliver(ticket, body)
         return ticket, body
 
@@ -236,6 +239,9 @@ class Assistant:
         except DeliveryError as error:
             log.warning("Ticket %s was not delivered: %s", ticket_id, error)
             state = f"failed:{error}"
+        except Exception as error:  # whatever went wrong, the ticket must not stay "waiting" for good
+            log.exception("Ticket %s was not delivered", ticket_id)
+            state = f"failed:{type(error).__name__}"
         self.store.mark_ticket(ticket_id, delivery=state)
         return state
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import re
 import time
@@ -50,6 +51,8 @@ def _post(url: str, body: bytes, headers: dict[str, str]) -> bytes:
         raise DeliveryError(f"The other system answered with status {error.code}") from None
     except (urllib.error.URLError, OSError) as error:
         raise DeliveryError(f"The other system could not be reached ({type(error).__name__})") from None
+    except http.client.HTTPException as error:  # it answered, but not with HTTP: a proxy's error page, a cut line
+        raise DeliveryError(f"The other system gave an answer that could not be read ({type(error).__name__})") from None
 
 
 def as_text(ticket: dict) -> str:

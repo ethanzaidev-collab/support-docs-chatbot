@@ -29,10 +29,26 @@ class ImportReport:
         return text + (f", {len(self.failed)} could not be read" if self.failed else "")
 
 
+class SearchModelDown(RuntimeError):
+    """The search model could not be asked for the vectors of an article, so the article was not saved."""
+
+
+def careful(embed):
+    """The same function, with one kind of error for whatever the model or the service behind it raises."""
+
+    def passages(texts):
+        try:
+            return embed(texts)
+        except Exception as error:
+            raise SearchModelDown(type(error).__name__) from error
+
+    return passages
+
+
 class Library:
     def __init__(self, store: Store, embedder: Embedder | None) -> None:
         self.store, self.embedder = store, embedder
-        self._embed = embedder.passages if embedder else None
+        self._embed = careful(embedder.passages) if embedder else None
 
     def match_embedder(self) -> int:
         """Recompute every vector if the index was built with another model. Returns how many."""
@@ -51,8 +67,16 @@ class Library:
         """
         report = ImportReport(embedded=self.match_embedder())
         known, retired = self.store.origins(), self.store.retired()
+        from_files = [name for name, (digest, _) in known.items() if digest]
+        files = sorted(p for p in folder.rglob("*") if p.suffix.lower() in FORMATS and p.is_file()) if folder.is_dir() else []
+        if not files and from_files:
+            # A folder that is not there, or empty, is far more often a mistake in a setting than a wish to delete everything.
+            why = "has no articles in it" if folder.is_dir() else "does not exist"
+            report.failed[str(folder)] = f"This folder {why}. The {len(from_files)} articles that came from files were kept"
+            report.unchanged = len(from_files)
+            return report
         seen: dict[str, Path] = {}
-        for path in sorted(p for p in folder.rglob("*") if p.suffix.lower() in FORMATS and p.is_file()):
+        for path in files:
             name = path.stem
             if name in seen:
                 report.failed[str(path.relative_to(folder))] = f"There is already an article called {name}"
@@ -66,7 +90,7 @@ class Library:
             if retired.get(name) == digest:
                 continue
             try:
-                article = parse(name, data.decode("utf-8"), FORMATS[path.suffix.lower()])
+                article = parse(name, data.decode("utf-8-sig"), FORMATS[path.suffix.lower()])
             except (ArticleError, UnicodeDecodeError) as error:
                 report.failed[name] = str(error)
                 continue
@@ -90,8 +114,13 @@ def stamp(source: str, format: str, before: str | None) -> str:
     correction lose against the mistake it corrects.
     """
     today = datetime.now(UTC).date().isoformat()
-    pattern = r"^(updated:[ \t]*).*$" if format == "md" else r"""(<meta\s+name=["']updated["']\s+content=["'])[^"']*"""
-    date = re.search(pattern, source, re.M)
-    if before is None or source == before or not date or date[0] not in before:
+    if format == "md":  # wherever parse() finds the date, this has to find it too
+        line = re.search(r"^updated[ \t]*:[ \t]*(.*)$", source, re.M | re.I)
+        place = (line.start(1), line.end(1)) if line else None
+    else:
+        line = re.search(r"<meta\b[^>]*\bname\s*=\s*[\"']?updated\b[^>]*>", source, re.I)
+        value = re.search(r"\bcontent\s*=\s*[\"']?([^\"'\s>]*)", line[0], re.I) if line else None
+        place = (line.start() + value.start(1), line.start() + value.end(1)) if line and value else None
+    if before is None or source == before or not line or not place or line[0] not in before:
         return source
-    return source[: date.start()] + date[1] + today + source[date.end() :]
+    return source[: place[0]] + today + source[place[1] :]

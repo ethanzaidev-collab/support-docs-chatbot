@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -144,3 +145,28 @@ def test_choosing_a_destination():
     for kind in ("webhook", "zendesk", "email"):
         with pytest.raises(ValueError):
             make_destination(kind, **nothing)
+
+
+def test_an_answer_that_is_not_http_is_a_failure_and_not_a_crash(monkeypatch, full_library, make_assistant):
+    """A proxy's bare error page: the customer got a server error, and the ticket stayed "waiting" for good."""
+
+    def garbage(*args, **kwargs):
+        raise http.client.BadStatusLine("<html>502 Bad Gateway</html>")
+
+    monkeypatch.setattr(tickets._opener, "open", garbage)
+    bot = make_assistant(full_library, destination=Webhook("https://tickets.example/hook", SECRET))
+    conversation, _ = bot.ask("Do you sell gift cards?", CUSTOMER)
+    ticket, _ = bot.hand_off(conversation, CUSTOMER)
+    assert bot.store.tickets(AGENT, ticket)[0]["delivery"].startswith("failed:")
+
+
+def test_another_question_brings_the_ticket_up_to_date(receiver, full_library, make_assistant):
+    bot = make_assistant(full_library, destination=Webhook(receiver.url, SECRET))
+    conversation, _ = bot.ask("Do you sell gift cards?", CUSTOMER)
+    ticket, _ = bot.hand_off(conversation, CUSTOMER)
+    bot.store.mark_ticket(ticket, status="solved")
+    bot.ask("And can I pay with cowrie shells?", CUSTOMER, conversation)
+    again, body = bot.hand_off(conversation, CUSTOMER, "ann@shop.example")
+    now = bot.store.tickets(AGENT, ticket)[0]
+    assert again == ticket and now["status"] == "open" and body["contact"] == "ann@shop.example" and len(body["summary"]) == 2
+    assert len(receiver.got) == 2 and bot.hand_off(conversation, CUSTOMER)[0] == ticket and len(receiver.got) == 2

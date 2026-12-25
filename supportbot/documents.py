@@ -138,6 +138,7 @@ class _Reader(HTMLParser):
         self._cells: list[str] = []
         self._headers: tuple[str, ...] = ()
         self._row_is_header = False
+        self._kinds: list[str] = []
         self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -170,7 +171,8 @@ class _Reader(HTMLParser):
             self._kind = tag
         elif tag in ("ul", "ol"):
             self._flush()
-            self._lists.append([tag == "ol", 0])
+            first = values.get("start", "")  # a list that goes on after a paragraph says where: <ol start="3">
+            self._lists.append([tag == "ol", int(first) - 1 if tag == "ol" and re.fullmatch(r"-?\d{1,6}", first) else 0])
         elif tag == "li":
             self._flush()
             ordered = bool(self._lists and self._lists[-1][0])
@@ -182,10 +184,11 @@ class _Reader(HTMLParser):
             self._headers = ()
         elif tag == "tr":
             self._flush()
-            self._cells, self._row_is_header = [], False
+            self._cells, self._row_is_header, self._kinds = [], False, []
         elif tag in ("td", "th"):
             self._text = []
-            self._row_is_header = self._row_is_header or tag == "th"
+            self._kinds.append(tag)
+            self._row_is_header = all(kind == "th" for kind in self._kinds)  # one header cell at the start names the row
         elif tag == "br":
             self._text.append(" ")
         elif tag in _TEXT_ENDS and self._kind not in ("item", "step"):
@@ -266,7 +269,12 @@ class _Reader(HTMLParser):
             self._headers = cells
             self.out.append(("header", "", cells))
             return
-        named = [f"{h}: {c}" for h, c in zip(self._headers[1:], cells[1:], strict=False) if c] or list(cells[1:])
+        if len(cells) == 1:
+            self.out.append(("paragraph", cells[0], ()))
+            return
+        named = [f"{h}: {c}" for h, c in zip(self._headers[1:], cells[1:], strict=False) if c] or [c for c in cells[1:] if c]
+        if self._headers and len(cells) > len(self._headers):
+            named += [c for c in cells[len(self._headers) :] if c]  # more cells than the header has names for
         self.out.append(("row", f"{cells[0]}. " + "; ".join(named) + ".", cells))
 
 
@@ -303,6 +311,7 @@ def parse(article_id: str, source: str, format: str) -> Article:
     """Read one article. Raises ArticleError with a message that says what to fix."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,99}", article_id):
         raise ArticleError(f"{article_id!r}: an article id may hold only a-z, 0-9 and hyphens")
+    source = source.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")  # files written on Windows
     meta: dict = {}
     body = source
     if format == "md":
@@ -413,18 +422,31 @@ def as_markdown(title: str, sections: list[tuple[str, list[Block]]], *, category
     return "\n".join(out) + "\n"
 
 
+def _pieces(text: str) -> list[str]:
+    """A block as it is, or cut at the ends of sentences if it alone is longer than a passage may be."""
+    if len(text.split()) <= MAX_CHUNK_WORDS:
+        return [text]
+    out: list[list[str]] = [[]]
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        words = sentence.split()
+        for start in range(0, len(words), MAX_CHUNK_WORDS):  # a sentence without an end is cut by the word
+            part = words[start : start + MAX_CHUNK_WORDS]
+            if out[-1] and len(out[-1]) + len(part) > MAX_CHUNK_WORDS:
+                out.append([])
+            out[-1] += part
+    return [" ".join(part) for part in out if part]
+
+
 def chunks_of(article: Article) -> list[Chunk]:
-    """One chunk per section. A long section is cut between blocks, never inside one."""
+    """One chunk per section. A long section is cut between blocks, and inside a block only if the block alone is too long."""
     out: list[Chunk] = []
     for section in article.sections:
         parts: list[list[str]] = [[]]
-        for block in section.blocks:
-            if not block.text:
-                continue
+        for text in (piece for block in section.blocks if block.text for piece in _pieces(block.text)):
             words = sum(len(t.split()) for t in parts[-1])
-            if parts[-1] and words + len(block.text.split()) > MAX_CHUNK_WORDS:
+            if parts[-1] and words + len(text.split()) > MAX_CHUNK_WORDS:
                 parts.append([])
-            parts[-1].append(block.text)
+            parts[-1].append(text)
         for n, part in enumerate(p for p in parts if p):
             suffix = f"~{n + 1}" if n else ""
             out.append(

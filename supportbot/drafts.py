@@ -22,6 +22,7 @@ from .assistant import PASSAGES, Assistant
 from .documents import Article, Chunk, chunks_of
 from .embedders import Embedder
 from .figures import figures, missing
+from .library import careful
 from .llm import LLM
 from .prompts import answer_prompt
 from .retrieval import Retriever, questions_in
@@ -39,7 +40,7 @@ class DraftStore:
         self._store, self._id = store, article_id
         self._chunks = chunks_of(article) if article else []
         self._vectors = (
-            embedder.passages([f"{c.title}\n{c.heading}\n{c.text}" for c in self._chunks]) if embedder and self._chunks else None
+            careful(embedder.passages)([f"{c.title}\n{c.heading}\n{c.text}" for c in self._chunks]) if embedder and self._chunks else None
         )
 
     def revision(self) -> int:
@@ -98,7 +99,7 @@ class _Once:
             self._known = dict(zip(texts, embedder.queries(texts) if texts else [], strict=True))
 
     def passages(self, texts) -> np.ndarray:
-        return self._embedder.passages(texts)
+        return careful(self._embedder.passages)(texts)
 
     def query(self, text: str) -> np.ndarray:
         if text not in self._known:

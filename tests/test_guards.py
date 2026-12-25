@@ -189,6 +189,8 @@ def test_guessing_tokens_is_slowed_down(full_library, make_assistant, settings):
         ("the code you texted me is 482913", "password or code", "482913"),
         ("my verification code: 482913", "password or code", "482913"),
         ("key abcdEFGH1234ijklMNOP5678qrst", "secret key", "abcdEFGH"),
+        ("my key is key_51H8xQ2eZvKYlo2C0aBcDeFg9", "secret key", "51H8"),
+        ("call 555.010.0199 after five", "phone number", "0199"),
         ("IBAN GB82 WEST 1234 5698 7654 32", "bank account number", "WEST"),
     ],
 )
@@ -212,6 +214,10 @@ def test_personal_data_is_removed(text, kind, gone):
         "My password is rejected, what now?",
         "The error code is 4031",
         "It costs 12.50 a month",
+        "How do I set up two-factor-authentication-2fa on a new phone?",
+        "Can I export the shifts from 01.01.2026-31.12.2026 in one file?",
+        "We have 1 000 000 000 shifts, is that a problem?",
+        "What does error RW-310 mean on build 2026.11.03.1522?",
     ],
 )
 def test_ordinary_questions_stay_as_they_are(text):

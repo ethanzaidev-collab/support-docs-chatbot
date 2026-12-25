@@ -161,3 +161,43 @@ def test_a_hostile_header_is_an_error_with_a_message(name):
 def test_plain_header_values_of_other_types_are_fine():
     article = parse("a", "---\ntitle: 2026\nupdated: 2026-01-01\ncategory:\naudience: public\nTags: x\n---\nText.\n", "md")
     assert (article.title, article.category, article.audience, article.updated) == ("2026", "general", "public", "2026-01-01")
+
+
+def test_a_table_whose_rows_begin_with_a_header_cell_keeps_every_row():
+    """The first such row was taken for the heading of the table: it was gone, and its cells named the others."""
+    rows = "".join(
+        f'<tr><th scope="row">{plan}</th><td>${price} per user</td></tr>' for plan, price in (("Starter", 5), ("Team", 9), ("Business", 15))
+    )
+    assert texts(read(f"<h2>Price per user</h2><table>{rows}</table>", "html")) == [
+        "Starter. $5 per user.",
+        "Team. $9 per user.",
+        "Business. $15 per user.",
+    ]
+
+
+def test_cells_without_a_heading_and_tables_of_one_column():
+    table = "<table><tr><th>Plan</th><th>Texts</th></tr><tr><td>Starter</td><td>100</td><td>no rollover</td></tr></table>"
+    assert texts(read(table, "html"))[-1] == "Starter. Texts: 100; no rollover."
+    assert texts(read("<table><tr><td>Only</td></tr></table>", "html")) == ["Only"]
+
+
+def test_a_list_goes_on_where_it_stopped():
+    body = "1. Open Settings.\n2. Choose Billing.\n\nA window opens.\n\n3. Press Cancel plan.\n4. Confirm.\n"
+    assert texts(read(body)) == ["1. Open Settings.", "2. Choose Billing.", "A window opens.", "3. Press Cancel plan.", "4. Confirm."]
+    assert texts(read('<ol start="7"><li>Seventh</li></ol>', "html")) == ["7. Seventh"]
+
+
+@pytest.mark.parametrize(
+    "change", [lambda s: s.replace("\n", "\r\n"), lambda s: "\ufeff" + s, lambda s: "\ufeff" + s.replace("\n", "\r\n")]
+)
+def test_files_written_on_windows_are_read(change):
+    article = parse("t", change(HEAD + "Hello there.\n\n## Next\n\nMore.\n"), "md")
+    assert article.title and texts(article) == ["Hello there.", "More."]
+
+
+def test_a_text_without_paragraphs_is_still_cut_into_passages():
+    """One block of 36,000 words went into the prompt whole."""
+    long = " ".join(f"Sentence number {n} says something." for n in range(2000))
+    chunks = chunks_of(read(long))
+    assert len(chunks) > 30 and max(len(c.text.split()) for c in chunks) <= MAX_CHUNK_WORDS
+    assert len(chunks_of(read("word " * 1000))) >= 5

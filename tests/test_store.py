@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import uuid
 
 import numpy as np
 import pytest
@@ -13,7 +14,7 @@ from supportbot.retrieval import Retriever
 from supportbot.store import Outdated, PostgresStore, Turn
 from supportbot.viewer import ADMIN, AGENT, CUSTOMER, Viewer
 
-from .conftest import ARTICLES
+from .conftest import ARTICLES, PG_DSN, drop
 
 
 def page(title: str, body: str, audience: str = "public") -> str:
@@ -125,12 +126,12 @@ def test_one_ticket_per_conversation_even_when_asked_at_once(store):
 
     def ask(n: int) -> None:
         barrier.wait()
-        results.append(store.open_ticket(f"T-{n}", "c1", {"n": n}, "2026-01-01"))
+        results.append(store.open_ticket(f"T-{n}", "c1", {"question": "q"}, "2026-01-01"))
 
     threads = [threading.Thread(target=ask, args=(n,)) for n in range(8)]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    assert len(results) == 8 and len({r[0] for r in results}) == 1 and len({r[1]["n"] for r in results}) == 1
+    assert len(results) == 8 and len({r[0] for r in results}) == 1 and sum(r[2] for r in results) == 1  # sent on once
     assert sum(r[2] for r in results) == 1  # exactly one of them opened it, so it is delivered once
 
 
@@ -305,3 +306,66 @@ def test_many_threads_share_a_few_connections(store):
             ]
             == 0
         )
+
+
+def test_a_ticket_follows_the_conversation(store):
+    """A second "pass this to a person" was dropped without a word, also when the first ticket had been solved."""
+    store.start("c1", CUSTOMER, "2026-01-01")
+    ticket, _, send = store.open_ticket("T-1", "c1", {"question": "first", "contact": ""}, "2026-01-01")
+    assert send and store.open_ticket("T-2", "c1", {"question": "first", "contact": ""}, "2026-01-02") == (
+        ticket,
+        {"question": "first", "contact": ""},
+        False,
+    )
+    store.mark_ticket(ticket, status="solved", delivery="sent:webhook")
+    again = store.open_ticket("T-3", "c1", {"question": "second", "contact": "ann@shop.example"}, "2026-01-03", "waiting")
+    assert again == (ticket, {"question": "second", "contact": "ann@shop.example"}, True)
+    now = store.tickets(AGENT, ticket)[0]
+    assert (now["status"], now["delivery"], now["question"], now["contact"]) == ("open", "waiting", "second", "ann@shop.example")
+    kept = store.open_ticket("T-4", "c1", {"question": "third", "contact": ""}, "2026-01-04")
+    assert kept[1]["contact"] == "ann@shop.example"  # the address given earlier stays
+
+
+def test_a_ticket_is_sent_by_one_person_at_a_time(store):
+    store.start("c1", CUSTOMER, "2026-01-01")
+    ticket, _, _ = store.open_ticket("T-1", "c1", {"question": "q"}, "2026-01-01", "failed:timeout")
+    assert store.claim_ticket(ticket, "2026-01-01T10:00:00+00:00", "2026-01-01T09:59:00+00:00")
+    assert not store.claim_ticket(ticket, "2026-01-01T10:00:05+00:00", "2026-01-01T09:59:05+00:00")
+    assert store.claim_ticket(ticket, "2026-01-01T10:02:00+00:00", "2026-01-01T10:01:00+00:00")  # the first sender never finished
+    store.mark_ticket(ticket, delivery="sent:webhook")
+    assert not store.claim_ticket(ticket, "2026-01-01T10:05:00+00:00", "2026-01-01T10:04:00+00:00")
+
+
+@pytest.mark.skipif(not PG_DSN, reason="SUPPORTBOT_TEST_PG_DSN is not set")
+def test_several_copies_can_start_on_a_new_database_at_once():
+    schema, made, failed = f"t_{uuid.uuid4().hex[:12]}", [], []
+
+    def start() -> None:
+        try:
+            made.append(PostgresStore(PG_DSN, schema=schema))
+        except Exception as error:
+            failed.append(error)
+
+    threads = [threading.Thread(target=start) for _ in range(6)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    try:
+        assert not failed and len(made) == 6
+    finally:
+        for store in made[1:]:
+            store.close()
+        if made:
+            drop(made[0])
+
+
+def test_a_search_model_that_is_away_is_one_kind_of_error(store):
+    """Saving an article then gave a bare server error. Now the page can say what is wrong."""
+    from supportbot.library import SearchModelDown
+
+    class Away(HashingEmbedder):
+        def passages(self, texts):
+            raise ConnectionError("no route to host")
+
+    with pytest.raises(SearchModelDown):
+        Library(store, Away()).edit("a", "---\ntitle: A\naudience: public\nupdated: 2026-01-01\n---\nText.\n", "md")
+    assert store.article("a", ADMIN) is None

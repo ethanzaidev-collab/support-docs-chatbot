@@ -523,3 +523,41 @@ def test_from_a_file_to_an_article(client):
     assert "Hidden text" in found["flags"][0]
     refused = client.post("/api/desk/read/file?name=a.zip", content=b"PK")
     assert refused.status_code == 422 and "only Word" in refused.json()["detail"]
+
+
+def test_a_folder_that_is_not_there_does_not_empty_the_help_center(store, tmp_path):
+    """A mistyped ARTICLES_DIR at one start removed all 119 articles, and with them what staff had changed."""
+    folder = tmp_path / "articles"
+    folder.mkdir()
+    (folder / "a.md").write_text("---\ntitle: A\naudience: public\nupdated: 2026-01-01\n---\nText.\n", encoding="utf-8")
+    library = Library(store, None)
+    assert library.import_folder(folder).added == ["a"]
+    for missing in (tmp_path / "no-such-folder", tmp_path / "empty"):
+        (tmp_path / "empty").mkdir(exist_ok=True)
+        report = library.import_folder(missing)
+        assert not report.removed and "were kept" in report.failed[str(missing)] and store.article("a", ADMIN)
+    (folder / "b.md").write_text("---\ntitle: B\naudience: public\nupdated: 2026-01-01\n---\nText.\n", encoding="utf-8")
+    (folder / "a.md").unlink()
+    assert library.import_folder(folder).removed == ["a"]  # one file taken away on purpose is still taken away
+
+
+@pytest.mark.parametrize(
+    "source, format",
+    [
+        ("---\ntitle: T\nUpdated: 2020-01-01\n---\nOld text.\n", "md"),
+        ("---\ntitle: T\nupdated : 2020-01-01\n---\nOld text.\n", "md"),
+        ('<title>T</title><meta content="2020-01-01" name="updated"><p>Old text.</p>', "html"),
+        ("<title>T</title><meta name=updated content=2020-01-01><p>Old text.</p>", "html"),
+    ],
+)
+def test_the_date_is_found_wherever_the_reader_finds_it(source, format):
+    from supportbot.library import stamp
+
+    changed = stamp(source.replace("Old", "New"), format, source)
+    assert "2020-01-01" not in changed and "New text" in changed
+    assert stamp(source.replace("2020-01-01", "2021-05-05"), format, source).count("2021-05-05") == 1  # a date the writer set stays
+
+
+def test_the_website_reader_stays_in_the_folder_it_was_given():
+    assert crawl._under("/help", "/help") and crawl._under("/help/billing", "/help") and crawl._under("/help/a", "/help/")
+    assert not crawl._under("/helpdesk-internal/secret", "/help") and not crawl._under("/hel", "/help")
