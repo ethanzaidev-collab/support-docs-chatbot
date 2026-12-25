@@ -192,6 +192,7 @@ def staff(story: Story) -> None:
     open_page_heading = page.locator(".editor-text").input_value()
     check("the date moved with the text", not re.search(r"updated: 2026-09-14", open_page_heading))
     open_page("Answer quality")
+    check("the measured results are shown", page.locator(".measured").count() == 2 and "NaN" not in page.locator("#main").inner_text())
     story.shot(page, "quality")
     page.close()
 

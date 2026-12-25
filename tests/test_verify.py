@@ -195,3 +195,45 @@ def test_a_reworded_sentence_that_mixes_yes_and_no_passes(text, heading, passage
 )  # fmt: skip
 def test_a_sentence_turned_round_in_one_part_is_refused(text, heading, passage):
     assert "opposite" in (problem(text, [1], [hit(passage, heading=heading)], VOCABULARY) or "")
+
+
+PRICES = "Starter. Price per month: $29; Locations: 1.\nTeam. Price per month: $79; Locations: 5.\nBusiness. Price per month: $189; Locations: 20."
+
+
+@pytest.mark.parametrize(
+    "text, passage, wrong",
+    [
+        ("The Starter plan costs $189 a month.", PRICES, "Starter"),
+        ("On the Starter plan, you can have 5 locations.", PRICES, "Starter"),
+        ("The Team plan costs $79 a year.", PRICES, "annual"),
+        ("Managers can delete the workspace.", "Only the owner can delete the workspace. Managers can invite staff.", "manager"),
+        ("Turn off the billing admin switch.", "Turn on the billing admin switch.", "off"),
+        ("We email the owner after every attempt.", "We email the owner before every attempt.", "after"),
+        ("The pause starts at the start of the billing period.", "The pause begins at the end of the billing period.", "start"),
+    ],
+)
+def test_a_name_or_an_opposite_that_was_exchanged_is_refused(text, passage, wrong):
+    assert f"says {wrong!r} where its source says" in (problem(text, [1], [hit(passage)], VOCABULARY) or "")
+
+
+@pytest.mark.parametrize(
+    "text, passage",
+    [
+        ("The Business plan costs $189 a month.", PRICES),
+        ("Starter costs $29 a month and Team costs $79 a month.", PRICES),
+        (
+            "The workspace can only be deleted by its owner, not by managers.",
+            "Only the owner can delete the workspace. Managers cannot delete it.",
+        ),
+        ("As a manager, ask the owner to delete the workspace.", "Only the owner can delete the workspace. Managers can ask the owner."),
+        ("Before you turn it on, turn the old one off.", "Turn off the old one first. Then turn on the new one."),
+    ],
+)
+def test_names_and_opposites_used_as_in_the_source_pass(text, passage):
+    assert problem(text, [1], [hit(passage)], VOCABULARY) is None
+
+
+def test_a_question_back_may_not_ask_for_a_password():
+    for question in ("What is your password?", "Please enter your card number.", "Which plan? Send us your PIN code."):
+        assert check(json.dumps({"action": "clarify", "question": question, "options": []}), HITS).action == "broken", question
+    assert check(json.dumps({"action": "clarify", "question": "Is it about a password or a PIN?", "options": []}), HITS).action == "clarify"

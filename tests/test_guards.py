@@ -87,6 +87,12 @@ def test_who_counts_as_one_caller(a, b, same):
     assert (network(a) == network(b)) is same
 
 
+def test_changing_the_address_within_one_network_does_not_help(full_library, make_assistant, settings):
+    app = create_app(make_assistant(full_library), full_library, replace(settings, rate_limit="2/60"))
+    codes = [TestClient(app, client=(f"2001:db8::{n}", 1)).post("/api/chat", json={"message": "refund"}).status_code for n in range(1, 4)]
+    assert codes == [200, 200, 429]
+
+
 # --- the size of a request -----------------------------------------------------------------------------
 
 

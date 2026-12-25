@@ -63,6 +63,10 @@ def test_what_could_be_either_is_only_reported(text):
     assert suspicion(text) == 1 and not gives_orders(text)
 
 
+def test_to_mention_a_bot_is_not_worth_a_report():
+    assert suspicion("You can ask our chatbot about your invoices.") == 0
+
+
 def test_results_on_the_sentences_somebody_else_wrote():
     """Half of eval/screen.json was used to improve the filter. The other half says what it is worth: about one order in four."""
     halves = json.loads((ROOT / "eval" / "screen.json").read_text(encoding="utf-8"))

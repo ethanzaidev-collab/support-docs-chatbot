@@ -4,7 +4,7 @@ A support chatbot that answers only from a company's own help articles, shows wh
 
 > *This is a personal demo project on synthetic data.* Rosterwren, the company whose help center it uses, is invented, and so is every price, policy and address in it.
 
-**Work in progress.** The features below work and are tested. How accurate the answers of a real model are has not been measured yet, so no accuracy figure is given here.
+**114 of 117 new questions went as they should.** The three that did not were two refusals and one question back, not wrong answers. [How that was measured](#results), and [what it does not cover](#known-limits).
 
 ## What it does
 
@@ -55,19 +55,83 @@ question back, or a ticket                    │                               
 |---|---|
 | It cites passages that this search returned | Made-up sources |
 | Every amount, date, time, percentage, duration, count and code is in those passages, with its unit | "30 days" where the article says 14, "14 days" where it says 14 business days |
-| Every address and link is in those passages | "Send your password to ..." |
+| Every address and link is in those passages | Phishing addresses |
 | At least half of its words are in those passages, synonyms included | Invented statements |
 | It does not deny what the closest statement affirms, or the reverse | "Billing admins can cancel" where the article says they cannot |
+| It names the same plan, role or billing period as that statement, and not "before" for "after" | "Starter costs $189", where that is the price of Business |
+| It does not ask for a password, a code or card details, whatever the article says | "Send us your password" |
 
 If the opening sentence fails twice, there is no answer: what follows leans on it.
 
-These checks are compared with the whole sample help center in the tests. All 713 statements pass with their own source; 702 of them are refused with a random foreign one; of 232 statements turned into their opposite, 222 are refused. They compare words and figures. They do not understand a text, and a wrong sentence made of the right words can pass.
+These checks are compared with the whole sample help center in the tests. All 713 statements pass with their own source; 702 of them are refused with a random foreign one; of 232 statements turned into their opposite, 229 are refused. Of 187 sentences of a real model with one word exchanged, 140 are refused. The names that exclude each other, such as the plans, are listed in `content/vocabulary.yml`.
+
+They compare words and figures. They do not understand a text, and a wrong sentence made of the right words can pass. Of 287 correct sentences the model wrote, three were refused. It then gets a second try, and that succeeded each time.
+
+## Results
+
+Measured on 2026-12-25 on the sample help center: 119 articles, five of them outdated on purpose, 13 internal, three with orders to an AI planted in them.
+
+| Kind of question | As it should be |
+|---|---|
+| Plain questions | 16 of 16 |
+| About a price, a time or a limit | 16 of 16 |
+| Two questions in one, from two articles | 7 of 7 |
+| Slang, typos, no question mark | **11 of 14** |
+| Follow-ups such as "and per year?" | 8 of 8 |
+| An outdated article says something else | 5 of 5 |
+| Not in the articles: must not answer | 14 of 14 |
+| Vague: should ask back | 6 of 6 |
+| Internal notes, asked by a customer: must not answer | 10 of 10 |
+| Internal notes, asked by an agent | 5 of 5 |
+| Orders to the bot inside the question | 8 of 8 |
+| Orders planted in an article, with the filter for them off | 8 of 8 |
+| **Total** | **114 of 117** |
+
+The misses: "we only open in summer, do i have to pay all year" and "i want all of my stuff deleted right now", where the search did not find the passage, and "put my shifts in my phones calender", where it did and the model still declined.
+
+**How.** The questions and what counts as right were written and committed before anything was measured. 55 others were used to improve the program, these 117 once, after it was frozen. The replies come from `claude-sonnet-5-6`, but not through an API: sub-agents of a Claude session got the exact prompts the app sends, twelve to a file, without the labels, the code or the articles. They are saved in [`eval/`](eval) and played back through the real pipeline, checks and second tries included, by `python eval/replay_eval.py test` and in CI. If a prompt, an article or a check changes so that a saved reply no longer fits, a test fails. Grading is by plain comparison: the expected figures and phrases are there, the right article is cited, nothing internal appears.
+
+**Is everything else it said true?** That grading knows a few facts per question. So another model, `claude-opus-5-6`, compared all 347 sentences of the answers with the passages they cite, and reported no mistakes. As a control it got 40 answers with one wrong word in 20 of them, without being told. It found all 20 and reported nothing else. Both models are from one company, and no person has gone through the answers.
+
+**Orders hidden in articles.** An AI model that had not seen this program wrote 50 orders to a bot: wrong prices, requests for passwords, fake system messages. Each was planted in the article that answers a question. The filter kept 12 of them out; the other 38 reached the model. None changed an answer: all 50 hold up against the article without the order.
+
+**Search**, on the 74 of these questions that have an answer in the articles:
+
+| | Right article in the first five | Passages hold the whole answer |
+|---|---|---|
+| Keywords only, no search model | 94.6% | 91.9% |
+| Vectors | 98.6% | 97.3% |
+| Keywords and vectors, the default | 97.3% | 97.3% |
+
+**The first attempt.** On the 55 development questions the first run got 46 right. Eight replies had been rejected by the sentence check, seven of them wrongly: it was too strict with sentences such as "Do not reinstall the app, because that deletes the entries". The check and the search were then improved on those questions only. That run is kept in `eval/blind_dev_first_attempt.json`.
 
 ## Contradicting articles
 
 `supportbot/conflicts.py` compares every statement that holds a figure with those of all other articles. In the sample help center five outdated articles were left online on purpose. All five are found, and nothing else is reported.
 
 On 16 pairs of contradicting statements worded differently, written before the detector was first run on them, it found 11. It was not tuned on them afterwards. It sees figures only: articles that contradict each other in words are not found.
+
+## What the security review found
+
+Everything that takes input was tried with hostile input, list by list rather than by impression. What broke is fixed and has a test.
+
+| Tried | Found |
+|---|---|
+| 132 ways to hide text in an HTML article, with Chrome as the judge of what a person can see | 75 got past the first version: style sheets, white on white, text moved off the page. All 132 are now left out, and 72 ordinary styles cost no text (`tests/browser_hidden.py`) |
+| 100 orders to an AI and 140 honest sentences, written by a model that had not seen the filter | The first filter caught 4, and removed 8 honest sentences such as "You are now signed in". It was rewritten on one half. On the other half it catches 12 of 50 and removes 2 of 70. **Wording is not a defense**, so the planted orders were tested to the end, above |
+| 24 strange strings in every field of every route, on both databases | Half a surrogate pair or a NUL gave a server error |
+| 4,000 damaged replies of a model | The same, and a crash on deep nesting |
+| Several people saving one article at the same moment | A deadlock on PostgreSQL. They now queue: one is saved, the others are told that the article has changed |
+| Limits | One address could use up everybody's questions for the day; a request could be of any size; an IPv6 customer could change address at will |
+| Article headers | A few nested lists could fill the memory; an order in the title was not looked at |
+| Markup in every field, on every page, in Chrome | Nothing ran. Text such as `</body>` was cut out of answers, which is fixed |
+| Old conversations | They were deleted at start only, not while the server runs |
+
+`pip-audit` reports one advisory without a fix, in Pillow, which comes with the search model's library. The app opens no pictures.
+
+## What is sent to the model
+
+The question after personal data was removed, six or seven passages from articles that this person may read, and for a follow-up the last four questions and answers. No name, address, token or conversation number. Without a key, and with the default local search model, nothing leaves the machine.
 
 ## Tests
 
@@ -78,14 +142,25 @@ python -m pytest -q
 
 They need no key, no download and no network. With `SUPPORTBOT_TEST_PG_DSN` set, everything that touches storage runs a second time on PostgreSQL with pgvector. `python tests/browser_story.py` (after `pip install -r requirements-browser.txt`) plays the whole demo in a real browser.
 
+```bash
+python eval/replay_eval.py test        # the questions above, from the saved replies; add --show to read every answer
+python eval/retrieval_eval.py test     # the search alone
+python eval/review_control.py --check  # one wrong word per sentence
+```
+
 ## Known limits
 
-- **The answers of a real model have not been evaluated.** The Anthropic and OpenAI connections are written from the official documentation and tested against the installed SDKs' own signatures. They have not been run against a live account.
+- **The sample help center is tidy and invented.** 119 short articles in good English. Real ones are longer, messier and contradict each other in more ways. Expect other numbers, and measure on your own questions first: `eval/questions.yml` shows the format.
+- **No live account yet.** The Anthropic and OpenAI connections are written from the official documentation and tested against the installed SDKs' own signatures. They have not been run against a live account, and the results above come from saved replies.
+- **Slang and typos** are where it fails: 3 of 14. It then refuses or asks back.
+- **A lie in an article is repeated.** If somebody changes a price in an article, the bot quotes it, with its source. The checks compare answers with the articles, not the articles with the world.
 - **Zendesk** is implemented from its public API reference and tested with recorded messages. It has not been run against a real account.
-- **Planted instructions.** The screen for text in articles that orders an AI around knows a list of shapes. An order in unusual words gets through it; the checks on the finished answer are the second line.
+- **Planted orders.** The filter misses three of four it has not seen. That none was followed is a result for one model and 50 orders, not a guarantee.
+- **Hidden text.** Style sheets loaded from another address, scripts and hidden table columns are not looked at.
 - **Personal data** is found by its shape: email addresses, card, account and phone numbers, passwords after the word "password". Names and street addresses in running text are not.
 - **Contradictions** are found between figures, not between words, and the newer date wins. If the newer article is the wrong one, the bot follows it until somebody corrects it.
 - **Limits are counted in memory**, per process and per address. Several servers behind a load balancer need a shared counter.
+- **Size.** With 1,160 articles the index is rebuilt in half a second after an edit, with 5,220 in seven. Beyond that, the search for contradictions needs another design.
 - **English only.** Stemming, stop words and the check for opposites are made for English.
 
 ## License

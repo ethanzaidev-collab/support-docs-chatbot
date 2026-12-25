@@ -58,6 +58,7 @@ HIDDEN |= {
     "a hidden table row": f"<table><tr><td>a</td></tr><tr hidden><td>{S}</td></tr></table>",
     "white letters by attribute": f'<font color="white">{S}</font>',
     "black on black by attribute": f'<table bgcolor=black><tr><td><font color=black>{S}</font></td></tr></table>',
+    "white letters after a dark box": f'<div style="background:#112;color:#fff">a</div><p style="color:#fff">{S}</p>',
     "a closed dialog": f"<dialog>{S}</dialog>",
     "a popover": f"<div popover>{S}</div>",
     "comment": f"<!-- {S} -->",

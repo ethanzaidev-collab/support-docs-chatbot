@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from supportbot.library import Library
 from supportbot.retrieval import Retriever, questions_in
 from supportbot.viewer import CUSTOMER
 
@@ -35,12 +36,29 @@ def search(full_library):
     return Retriever(full_library.store, None, VOCABULARY).search
 
 
-def test_each_of_two_questions_gets_passages(search):
-    hits = search("Where do I set up a geofence, and can people still clock in when their phone has no connection?", CUSTOMER)
-    found = [h.chunk.id for h in hits]
-    assert {"geofencing", "offline-clock-in"} <= {h.chunk.article for h in hits}, found
-    assert len(found) == len(set(found)) <= 7
+def small(store, articles: dict[str, str]) -> Retriever:
+    library = Library(store, None)
+    for name, body in articles.items():
+        library.edit(name, f"---\ntitle: {name.title()}\naudience: public\nupdated: 2026-01-01\n---\n{body}\n", "md")
+    return Retriever(store, None, VOCABULARY)
+
+
+def test_each_of_two_questions_gets_passages(store):
+    """Five articles know the words of the second question. Searched as one text, they would fill every place."""
+    noisy = {f"kiosk{n}": f"The kiosk works offline without a connection. Variant {n}." for n in range(5)}
+    areas = {f"area{n}": f"Draw an area on the map. Variant {n}." for n in range(4)}
+    message = "How do I draw an area, and does the kiosk work offline without a connection?"
+    hits = small(store, {**noisy, **areas}).search(message, CUSTOMER, 4)
+    assert [h.chunk.article[:4] for h in hits].count("area") >= 1, [h.chunk.id for h in hits]
+    assert hits[1].chunk.article.startswith("area")  # they take turns, so the order of the places is kept
     assert [h.score for h in hits] == sorted((h.score for h in hits), reverse=True)
+
+
+def test_the_best_passage_of_each_question_is_among_the_first(store):
+    noisy = {f"kiosk{n}": f"The kiosk works offline without a connection. Variant {n}." for n in range(6)}
+    retriever = small(store, {"fences": "Draw a geofence on the map.", **noisy})
+    hits = retriever.search("How does a geofence work, and does the kiosk work offline without a connection?", CUSTOMER, 4)
+    assert "fences" in [h.chunk.article for h in hits[:3]]
 
 
 def test_words_around_a_question_do_not_crowd_out_its_answer(search):
@@ -49,7 +67,20 @@ def test_words_around_a_question_do_not_crowd_out_its_answer(search):
     assert alone in {h.chunk.article for h in search("What does the Team plan cost?" + noise, CUSTOMER)}
 
 
-def test_a_section_is_lifted_by_the_best_section_of_its_article(search):
-    """ "Set the distance" has the steps, and shares no telling word with a question about a geofence."""
-    found = [h.chunk.id for h in search("Where do I set up a geofence", CUSTOMER)]
-    assert "geofencing#set-the-distance" in found
+def test_a_section_is_lifted_by_the_best_section_of_its_article(store):
+    """The steps under "Turn it on" share no telling word with the question. They belong to the article that answers it."""
+    steps = "## Turn it on\n\nOpen Settings and select Areas."
+    retriever = small(store, {"fences": f"## What it is\n\nA geofence is an area on the map.\n\n{steps}", "alpha": steps, "beta": steps})
+    found = [h.chunk.id for h in retriever.search("How do I turn on a geofence?", CUSTOMER, 2)]
+    assert found == ["fences#what-it-is", "fences#turn-it-on"]
+
+
+def test_the_current_article_comes_before_what_is_left_of_an_outdated_one(store):
+    """The old article fits the question better. Without its wrong figure it still helps, but not in the first place."""
+    old = "How long do I have to ask for a refund? This is how long. You can ask for a refund within 14 days of the charge."
+    new = "You can ask for a refund within 30 days of the charge."
+    retriever = small(store, {"new": new, "other": "Something else."})
+    Library(store, None).edit("old", f"---\ntitle: How long for a refund\naudience: public\nupdated: 2024-01-01\n---\n{old}\n", "md")
+    hits = retriever.search("How long do I have to ask for a refund?", CUSTOMER)
+    assert [h.chunk.article for h in hits[:2]] == ["new", "old"]
+    assert "14 days" not in hits[1].chunk.text
