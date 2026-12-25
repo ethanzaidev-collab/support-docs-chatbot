@@ -7,6 +7,8 @@ get. Questions whose passages stay the same are skipped: the same prompt cannot 
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import hashlib
 import threading
 from collections import OrderedDict
@@ -22,7 +24,7 @@ from .embedders import Embedder
 from .figures import figures, missing
 from .llm import LLM
 from .prompts import answer_prompt
-from .retrieval import Retriever
+from .retrieval import Retriever, questions_in
 from .store import Store
 from .viewer import ADMIN, VIEWERS, Viewer
 
@@ -85,6 +87,28 @@ class Remembering:
         return reply
 
 
+class _Once:
+    """An embedder that turns each question into a vector once, and all of them in one request if it can."""
+
+    def __init__(self, embedder: Embedder, texts: list[str]) -> None:
+        self._embedder, self.name = embedder, embedder.name
+        self._known: dict[str, np.ndarray] = {}
+        texts = list(dict.fromkeys(texts))
+        with contextlib.suppress(Exception):  # then one by one, and the search copes with a service that is away
+            self._known = dict(zip(texts, embedder.queries(texts) if texts else [], strict=True))
+
+    def passages(self, texts) -> np.ndarray:
+        return self._embedder.passages(texts)
+
+    def query(self, text: str) -> np.ndarray:
+        if text not in self._known:
+            self._known[text] = self._embedder.query(text)
+        return self._known[text]
+
+    def queries(self, texts) -> np.ndarray:
+        return np.stack([self.query(t) for t in texts])
+
+
 # --- saved checks ------------------------------------------------------------------------------------------
 
 
@@ -130,8 +154,12 @@ class Trials:
         self._live, self._embedder = assistant, embedder
         self._llm = Remembering(assistant.llm)
 
-    def _bot(self, store) -> Assistant:
-        retriever = self._live.retriever if store is self._live.store else Retriever(store, self._embedder, self._live.retriever.vocabulary)
+    def _bot(self, store, embedder: Embedder | None) -> Assistant:
+        if store is self._live.store:
+            retriever = copy.copy(self._live.retriever)  # with the index it has built already
+            retriever.embedder = embedder
+        else:
+            retriever = Retriever(store, embedder, self._live.retriever.vocabulary)
         return Assistant(store, retriever, self._llm, self._live.brand)
 
     def check(self, check: dict) -> tuple[dict, list[str]]:
@@ -144,13 +172,19 @@ class Trials:
     def compare(self, article_id: str, article: Article | None, spend: Callable[[], None]) -> dict:
         """What would change for the saved checks and for the questions asked lately."""
         store = self._live.store
-        now, then = self._bot(store), self._bot(DraftStore(store, article_id, article, self._embedder))
         questions = [_Question(c["question"], VIEWERS[c["viewer"]], c) for c in store.checks(ADMIN)]
         known = {(q.text.casefold(), q.viewer.kind) for q in questions}
         for text, kind in store.asked(ADMIN):
             if (text.casefold(), kind) not in known:
                 known.add((text.casefold(), kind))
                 questions.append(_Question(text, VIEWERS[kind], None))
+
+        # Each question is searched for four times here: before and after, to compare the passages and to answer.
+        texts = [t for q in questions for t in (q.text, *questions_in(q.text))]
+        both = {id(e): e for e in (self._live.retriever.embedder, self._embedder) if e is not None}  # usually one and the same
+        once = {key: _Once(e, texts) for key, e in both.items()}
+        now = self._bot(store, once.get(id(self._live.retriever.embedder)))
+        then = self._bot(DraftStore(store, article_id, article, self._embedder), once.get(id(self._embedder)))
 
         def passages(bot: Assistant, q: _Question) -> str:
             return answer_prompt(q.text, bot.retriever.search(q.text, q.viewer, PASSAGES), True)
@@ -161,12 +195,6 @@ class Trials:
             spend()
 
         def both(q: _Question) -> dict:
-            try:
-                return compared(q)
-            finally:
-                store.close()  # the connection of this thread, which ends with the trial
-
-        def compared(q: _Question) -> dict:
             before, after = now.rehearse(q.text, q.viewer)[0], then.rehearse(q.text, q.viewer)[0]
             wrong = (judge(q.check, before), judge(q.check, after)) if q.check else ([], [])
             return {

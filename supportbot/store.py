@@ -9,8 +9,10 @@ There is no method that returns "everything" to the answering path.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import queue
 import re
 import sqlite3
 import threading
@@ -29,6 +31,8 @@ from .viewer import VIEWERS, Viewer
 SCHEMA = "3"
 UPGRADES = {"2"}  # versions that differ only by tables that _tables() adds
 KEEP_VERSIONS = 50
+CONNECTIONS = 10  # to PostgreSQL, for each copy of the app
+BUSY = 30.0  # seconds to wait for one of them
 _CHUNK_FIELDS = ("id", "article", "title", "heading", "anchor", "category", "audience", "updated", "version", "text")
 
 
@@ -157,24 +161,23 @@ class Store:
                 opened TEXT NOT NULL, status TEXT NOT NULL, delivery TEXT NOT NULL, body TEXT NOT NULL)""",
         ]
 
-    def _connection(self):
+    def _take(self):
+        """A connection for one transaction. Here every thread has its own and keeps it."""
         con = getattr(self._local, "con", None)
-        if con is not None and not self._alive(con):
-            self.close()
-            con = None
         if con is None:
             con = self._local.con = self._connect()
-            self._local.used = time.monotonic()
         return con
 
-    def _alive(self, con) -> bool:
-        """Whether the connection this thread used last can be used again."""
-        return True
+    def _give(self, con) -> None:
+        """Called after the transaction, however it ended."""
+
+    def _broken(self, con) -> None:
+        self.close()
 
     @contextmanager
     def _transaction(self, write: bool = False) -> Iterator:
         """Yields run(sql, params) -> rows. Everything inside happens, or nothing does."""
-        con = self._connection()
+        con = self._take()
 
         def run(sql: str, params: Sequence = ()) -> list[tuple]:
             cursor = con.execute(self._sql(sql), tuple(map(_storable, params)))
@@ -186,12 +189,13 @@ class Store:
         except BaseException:
             try:
                 con.rollback()
-            except Exception:  # the connection itself is gone: the next call opens a new one
-                self.close()
+            except Exception:  # the connection itself is gone: the next call gets a new one
+                self._broken(con)
             raise
         else:
             con.commit()
-            self._local.used = time.monotonic()
+        finally:
+            self._give(con)
 
     def _begin(self, con, write: bool) -> None:
         pass
@@ -660,30 +664,62 @@ class PostgresStore(Store):
     vector_type = "vector"
     serial = "BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY"
 
-    def __init__(self, dsn: str, schema: str = "supportbot") -> None:
+    def __init__(self, dsn: str, schema: str = "supportbot", connections: int = CONNECTIONS) -> None:
         if not schema.replace("_", "").isalnum() or not schema[0].isalpha():
             raise ValueError("The schema name may hold only letters, digits and underscores")
         self.dsn, self.schema = dsn, schema
+        self._idle: queue.LifoQueue = queue.LifoQueue()
+        self._room = threading.BoundedSemaphore(connections)
         self._open()
 
     def _connect(self):
         import psycopg
 
         # "public" stays on the path because that is where the vector type usually lives.
-        return psycopg.connect(self.dsn, options=f"-c search_path={self.schema},public")
+        return psycopg.connect(self.dsn, options=f"-c search_path={self.schema},public", application_name=f"supportbot {self.schema}")
 
-    def _alive(self, con) -> bool:
-        """Databases are restarted, and firewalls drop quiet connections. One that was idle is asked before it is used."""
-        if con.closed:
-            return False
-        if time.monotonic() - getattr(self._local, "used", 0.0) < 5:
-            return True
+    def _take(self):
+        """One of a few connections that all threads share. A server allows only so many, and it has to
+        be enough for several copies of this app."""
+        if not self._room.acquire(timeout=BUSY):
+            raise StoreError("The database has been busy for too long")
+        try:
+            while True:
+                try:
+                    con, used = self._idle.get_nowait()
+                except queue.Empty:
+                    return self._connect()
+                # Databases are restarted, and firewalls drop quiet connections. One that was idle is asked first.
+                if not con.closed and (time.monotonic() - used < 5 or self._answers(con)):
+                    return con
+                self._broken(con)
+        except BaseException:
+            self._room.release()
+            raise
+
+    def _give(self, con) -> None:
+        if not con.closed:
+            self._idle.put((con, time.monotonic()))
+        self._room.release()
+
+    def _broken(self, con) -> None:
+        with contextlib.suppress(Exception):
+            con.close()
+
+    @staticmethod
+    def _answers(con) -> bool:
         try:
             con.execute("SELECT 1")
             con.rollback()
         except Exception:
             return False
         return True
+
+    def close(self) -> None:
+        """Close the connections that nobody is using."""
+        with contextlib.suppress(queue.Empty):
+            while True:
+                self._broken(self._idle.get_nowait()[0])
 
     def _prepare(self, run) -> None:
         run("CREATE EXTENSION IF NOT EXISTS vector")

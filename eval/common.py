@@ -121,7 +121,7 @@ def open_library(folder: Path, embedder=None) -> Library:
         report = Library(store, embedder).import_folder(SETTINGS.articles_dir)
         assert not report.failed, report.failed
     with contextlib.closing(sqlite3.connect(folder / "eval.sqlite3")) as copy:
-        _IMPORTED[name]._connection().backup(copy)
+        _IMPORTED[name]._take().backup(copy)
     return Library(SQLiteStore(folder / "eval.sqlite3"), embedder)
 
 

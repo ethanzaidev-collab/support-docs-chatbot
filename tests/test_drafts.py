@@ -179,6 +179,30 @@ def test_a_trial_lists_only_contradictions_that_start_or_end(client, library):
     assert ended["conflicts"] == [] and [c["older"]["article"] for c in ended["settled"]] == ["old"]
 
 
+def test_a_trial_turns_each_question_into_a_vector_once(store, make_assistant, settings):
+    """With a search model behind an API, every one of them is a request."""
+
+    class Counting(HashingEmbedder):
+        seen: list[str] = []
+
+        def query(self, text):
+            Counting.seen.append(text)
+            return super().query(text)
+
+        def queries(self, texts):
+            Counting.seen += texts
+            return super().queries(texts)
+
+    library = Library(store, Counting())
+    library.edit("refunds", REFUNDS, "md")
+    client = TestClient(create_app(make_assistant(library), library, settings))
+    for n in range(6):
+        ask(client, f"refund within how many days for parcel {n}?")
+    Counting.seen.clear()
+    assert len(trial(client, "refunds", REFUNDS.replace("14 days", "41 days"))["rows"]) == 6
+    assert len(Counting.seen) == len(set(Counting.seen)) == 6
+
+
 def test_the_memory_of_a_trial_is_limited():
     llm = ScriptedLLM("{}")
     kept = Remembering(llm, size=3)

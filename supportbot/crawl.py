@@ -74,6 +74,8 @@ def _addresses(host: str, port: int, private: bool) -> list[str]:
         ip = ipaddress.ip_address(address.partition("%")[0])
         ip = getattr(ip, "ipv4_mapped", None) or ip
         inside = not ip.is_global or ip.is_multicast or (ip.version == 6 and ip not in _PUBLIC_V6)
+        # 6to4 and Teredo addresses carry an IPv4 address inside. Older versions of Python call them public.
+        inside = inside or (ip.version == 6 and bool(ip.sixtofour or ip.teredo))
         if inside and not private:
             raise Refused(f"{host} is an address inside a private network. Set READ_PRIVATE_SITES=on to allow that")
     return sorted(found, key=lambda a: ":" in a)

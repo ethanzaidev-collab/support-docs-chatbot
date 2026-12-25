@@ -307,11 +307,18 @@ def staff(story: Story) -> None:
     reply = customer_hears(story, "Do you have a referral program?")
     check("and the bot answers from it", "both of you get a credit" in reply and "$500" not in reply)
     word = (ROOT / "tests" / "files" / "gift-cards.docx").read_bytes()
-    files = {"gift-cards.docx": word, "scan.pdf": b"%PDF-1.4 no"}
+    files = {
+        "gift-cards.docx": word,
+        "scan.pdf": b"%PDF-1.4 no",
+        "Gift cards.md": b"# Gift card rules\n\nA gift card cannot be exchanged for cash.",
+    }
     page.set_input_files("#import-files", [{"name": n, "mimeType": "", "buffer": b} for n, b in files.items()])
-    page.locator(".import-row", has_text="Gift cards").wait_for()
+    page.locator(".import-row", has_text="Gift card rules").wait_for()
     check("a Word file is read, a broken one is named", "1 page or file could not be read" in page.locator(".found").inner_text())
     check("what comes from a file is for staff until somebody says otherwise", page.locator("#import-who").input_value() == "internal")
+    page.get_by_role("button", name="Add 2 articles").click()
+    page.locator(".told", has_text="Added 2 articles").wait_for()
+    check("two files with one name become two articles", True)
     open_page("Articles")
     page.get_by_role("button", name="New article").click()
     page.fill("#article-id", "loyalty-card")

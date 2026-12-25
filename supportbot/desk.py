@@ -407,8 +407,11 @@ def desk_routes(
         for url, found, day in seen.pages:
             folder = urlsplit(url).path.strip("/").split("/")[-2:-1]
             category = re.sub(r"[^a-z0-9]+", "-", (folder or ["general"])[0].lower()).strip("-") or "general"
+            name, taken, n = name_for(url, start), {c["id"] for c in out}, 2
+            while name in taken:  # two addresses that differ only in their case or ending
+                name, n = f"{name_for(url, start)[:96]}-{n}", n + 1
             try:
-                out.append(candidate(name_for(url, start), found, day, "public", category, url))
+                out.append(candidate(name, found, day, "public", category, url))
             except ArticleError as error:
                 seen.skipped[url] = str(error)
         return {"articles": out, "skipped": seen.skipped, "stopped": seen.stopped}

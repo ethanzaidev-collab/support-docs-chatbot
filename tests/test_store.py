@@ -263,15 +263,45 @@ def test_a_lost_connection_is_replaced(store):
     import psycopg
 
     def cut() -> None:
-        number = store._connection().info.backend_pid
+        with store._transaction() as run:
+            number = run("SELECT pg_backend_pid()")[0][0]
         with psycopg.connect(store.dsn, autocommit=True) as other:
             other.execute("SELECT pg_terminate_backend(%s)", (number,))
 
-    store.revision()
     cut()
     with pytest.raises(psycopg.OperationalError):  # it was used a moment ago, so nobody looked first
         store.revision()
     assert store.revision() == 0
     cut()
-    store._local.used -= 60  # after a quiet minute it is looked at before it is used
+    store._idle.queue[:] = [(con, used - 60) for con, used in store._idle.queue]  # after a quiet minute it is asked before it is used
     assert store.revision() == 0
+
+
+def test_many_threads_share_a_few_connections(store):
+    if not isinstance(store, PostgresStore):
+        pytest.skip("SQLite is a file, not a server with a limit")
+    import psycopg
+
+    most = [0]
+
+    def work() -> None:
+        for _ in range(15):
+            with store._transaction() as run:
+                most[0] = max(
+                    most[0], run("SELECT COUNT(*) FROM pg_stat_activity WHERE application_name = ?", (f"supportbot {store.schema}",))[0][0]
+                )
+
+    threads = [threading.Thread(target=work) for _ in range(40)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert 2 <= most[0] <= 10 and store._idle.qsize() == most[0]
+    store.close()
+    with psycopg.connect(store.dsn, autocommit=True) as other:
+        assert (
+            other.execute("SELECT COUNT(*) FROM pg_stat_activity WHERE application_name = %s", (f"supportbot {store.schema}",)).fetchone()[
+                0
+            ]
+            == 0
+        )

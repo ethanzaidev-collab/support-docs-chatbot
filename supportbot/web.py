@@ -208,13 +208,10 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
     workers = ThreadPoolExecutor(AT_ONCE, thread_name_prefix="question")
 
     def answer(body: ChatRequest, who: Viewer, since: float, progress: Progress = lambda event: None) -> dict:
-        try:
-            if time.monotonic() - since > IN_LINE:
-                raise Crowded
-            conversation, reply = assistant.ask(body.message, who, body.conversation, progress)
-            return {"conversation": conversation, "reply": reply}
-        finally:
-            assistant.store.close()  # the connection of this thread
+        if time.monotonic() - since > IN_LINE:
+            raise Crowded
+        conversation, reply = assistant.ask(body.message, who, body.conversation, progress)
+        return {"conversation": conversation, "reply": reply}
 
     @app.post("/api/chat")
     async def chat(body: ChatRequest, who: As, request: Request) -> dict:

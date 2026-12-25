@@ -167,6 +167,9 @@ A later review looked for what goes wrong around the bot instead of inside it, a
 | The model takes the question and never answers | A customer could wait for more than two minutes. After 20 seconds for a question, 40 for a follow-up, the bot now says so and offers a person |
 | A ticket is still open after 90 days | It was deleted together with its conversation. Open ones now stay until they are solved |
 | The text is changed while a trial of it is running | The result of the old text appeared with a button that published the new one, untried |
+| 400 requests at once on PostgreSQL | Every thread kept a connection of its own, up to about 70 for one copy of the app; a server allows 100 by default. They now share 10 |
+| Trying a change with 120 recent questions | Each question was turned into a vector two to four times, which is a request each with a search model behind an API. Now once, all in one request |
+| Two pages, or two files, that would get the same short name | The second one stopped the import half way |
 | 500 open questions | The list of content gaps took 20 seconds. It now takes between one and two |
 
 `pip-audit` reports one advisory without a fix, in Pillow, which comes with the search model's library. The app opens no pictures.

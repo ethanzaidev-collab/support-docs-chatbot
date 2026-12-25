@@ -441,6 +441,23 @@ def test_compressed_pages(server):
             fetch(f"{server.url}/?packed={how}", private=True)
 
 
+def test_two_pages_never_get_one_name(store, make_assistant, settings, monkeypatch):
+    pages = {
+        "https://shop.example/help/": "<title>Help</title><p>Hi.</p><a href='Billing/Refunds/'>a</a><a href='billing/refunds.html'>b</a>",
+        "https://shop.example/help/Billing/Refunds/": "<title>One</title><p>First text.</p>",
+        "https://shop.example/help/billing/refunds.html": "<title>Two</title><p>Second text.</p>",
+    }
+    monkeypatch.setattr(
+        desk, "fetch", lambda url, private=False: Page(url, 200 if url in pages else 404, "text/html", pages.get(url, "").encode())
+    )
+    library = Library(store, None)
+    client = TestClient(create_app(make_assistant(library), library, settings))
+    found = client.post(
+        "/api/desk/read/site", json={"url": "https://shop.example/help/"}, headers={"Authorization": f"Bearer {ADMIN_TOKEN}"}
+    )
+    assert [a["id"] for a in found.json()["articles"]] == ["shop-example", "billing-refunds", "billing-refunds-2"]
+
+
 def test_names_for_pages_are_stable_and_readable():
     start = "https://shop.example/help/"
     names = [

@@ -10,7 +10,8 @@ interface Visit { articles: Candidate[]; skipped: Record<string, string>; stoppe
 const WHO: [string, string][] = [["public", "Customers and staff"], ["internal", "Staff only"]];
 
 async function readFile(file: File): Promise<Candidate> {
-  const response = await fetch(`/api/desk/read/file?name=${encodeURIComponent(file.name)}`, { method: "POST", headers: { Authorization: `Bearer ${staff.token}` }, body: file });
+  const response = await fetch(`/api/desk/read/file?name=${encodeURIComponent(file.name)}`, { method: "POST", headers: { Authorization: `Bearer ${staff.token}` }, body: file })
+    .catch(() => { throw new Problem(`${file.name} could not be sent. Check your connection and try again.`, 0); });
   const answer = (await response.json().catch(() => ({}))) as Candidate & { detail?: string };
   if (!response.ok) throw new Problem(answer.detail ?? `${file.name} could not be read.`, response.status);
   return answer;
@@ -51,11 +52,15 @@ export function importPage(): void {
   const take = (list: FileList | null | undefined): Promise<void> => attempt(drop, async () => {
     const chosen = [...(list ?? [])];
     if (!chosen.length) return;
-    const articles: Candidate[] = [], skipped: Record<string, string> = {};
+    const articles: Candidate[] = [], skipped: Record<string, string> = {}, names = new Set<string>();
     for (const file of chosen) {
       found.replaceChildren(el("p", "waiting", `Reading ${file.name}`));
       try {
-        articles.push(await readFile(file));
+        const read = await readFile(file);
+        let id = read.id; // handbook.docx and handbook.pdf are two articles
+        for (let n = 2; names.has(id); n++) id = `${read.id.slice(0, 96)}-${n}`;
+        names.add(id);
+        articles.push(id === read.id ? read : { ...read, id, version: 0, state: "new" });
       } catch (error) {
         if (error instanceof Problem && error.status === 401) throw error;
         skipped[file.name] = (error as Error).message;
