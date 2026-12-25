@@ -4,21 +4,27 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
+from .figures import figures
 from .llm import LLM, ModelError
-from .prompts import ANSWER_SCHEMA, ANSWER_SYSTEM, REWRITE_SCHEMA, REWRITE_SYSTEM, answer_prompt, rewrite_prompt, said
+from .prompts import ANSWER_SCHEMA, ANSWER_SYSTEM, REWRITE_SCHEMA, REWRITE_SYSTEM, answer_prompt, retry_prompt, rewrite_prompt, said
+from .redact import redact
 from .retrieval import Hit, Retriever
 from .screen import visible
 from .store import Conversation, Store, Turn
+from .tickets import DeliveryError, Destination
 from .verify import Checked, check, quote
 from .viewer import Viewer
 
 log = logging.getLogger(__name__)
 PASSAGES = 6
 MAX_QUESTION = 1000
+MAX_TURNS = 40
+EMAIL = re.compile(r"[\w.+%-]{1,64}@[\w-]+(?:\.[\w-]+)+")
 
 # Written here, not by the model: what the bot says when it does not answer is a promise to the customer.
 NOT_IN_DOCS = "I can't find that in the help center, so I won't guess. I can pass your question to a person."
@@ -31,13 +37,21 @@ class UnknownConversation(LookupError):
     pass
 
 
+class TooLong(ValueError):
+    """The conversation has reached its limit of turns."""
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def _month(day: str) -> str:
+    return date.fromisoformat(day).strftime("%B %Y")
+
+
 class Assistant:
-    def __init__(self, store: Store, retriever: Retriever, llm: LLM, brand: str) -> None:
-        self.store, self.retriever, self.llm, self.brand = store, retriever, llm, brand
+    def __init__(self, store: Store, retriever: Retriever, llm: LLM, brand: str, destination: Destination | None = None) -> None:
+        self.store, self.retriever, self.llm, self.brand, self.destination = store, retriever, llm, brand, destination
 
     # --- a question -----------------------------------------------------------------------------------
 
@@ -46,14 +60,19 @@ class Assistant:
         message = " ".join(visible(message).split())[:MAX_QUESTION]
         if not message:
             raise ValueError("The question is empty")
+        message, removed = redact(message)  # before anything else reads it: the search, the model, the database
         if conversation_id is None:
             conversation = Conversation(secrets.token_urlsafe(24), viewer, ())
             self.store.start(conversation.id, viewer, _now())
         else:
             conversation = self._conversation(conversation_id, viewer)
+            if len(conversation.turns) >= MAX_TURNS:
+                raise TooLong
         started = time.monotonic()
         standalone = self._standalone(message, conversation.turns)
         reply, trace = self._answer(standalone, viewer, conversation.turns)
+        if removed:
+            reply["removed"] = removed
         trace |= {"model": self.llm.name, "search": self.retriever.mode, "ms": round((time.monotonic() - started) * 1000)}
         self.store.add_turn(conversation.id, Turn(message, standalone, reply), trace, _now())
         return conversation.id, reply
@@ -79,24 +98,50 @@ class Assistant:
 
     def _answer(self, question: str, viewer: Viewer, turns: tuple[Turn, ...]) -> tuple[dict, dict]:
         hits = self.retriever.search(question, viewer, PASSAGES)
-        trace: dict = {"hits": [[h.chunk.id, h.chunk.version, round(h.score, 3)] for h in hits], "withheld": []}
+        trace: dict = {"hits": [[h.chunk.id, h.chunk.version, round(h.score, 3)] for h in hits], "withheld": [], "attempts": 0}
         if not hits:
             return self._no_answer("not_in_docs"), trace
         may_clarify = not (turns and turns[-1].reply["kind"] == "clarify")  # ask back once, then answer
         try:
-            raw = self.llm.complete(ANSWER_SYSTEM.format(brand=self.brand), answer_prompt(question, hits, may_clarify), ANSWER_SCHEMA)
+            checked = self._checked(answer_prompt(question, hits, may_clarify), hits, may_clarify, trace)
         except ModelError as error:
             log.warning("No reply from the model: %s", error)
             return self._no_answer("unavailable"), trace | {"error": str(error)}
-        checked = check(raw, hits)
-        trace["withheld"] = [[w.text, w.reason] for w in checked.withheld]
-        if checked.action == "clarify" and may_clarify:
+        if checked.action == "clarify":
             return {"kind": "clarify", "message": checked.question, "options": checked.options, "handoff": False}, trace
         if checked.action == "decline":
             return self._no_answer(checked.reason), trace
         if checked.sentences:
             return self._shown(checked, hits), trace
-        return self._no_answer("not_supported"), trace | ({"error": checked.reason} if checked.reason else {})
+        return self._no_answer("not_supported"), trace
+
+    def _checked(self, prompt: str, hits: list[Hit], may_clarify: bool, trace: dict) -> Checked:
+        """The model's reply after the checks. A reply with something wrong in it gets one more try, with the reasons."""
+        system = ANSWER_SYSTEM.format(brand=self.brand)
+
+        def attempt(user: str) -> tuple[str, Checked, list[str]]:
+            raw = self.llm.complete(system, user, ANSWER_SCHEMA)
+            checked = check(raw, hits, self.retriever.vocabulary)
+            if checked.action == "clarify" and not may_clarify:
+                checked = Checked("broken", reason="asked back although may_clarify is false")
+            trace["attempts"] += 1
+            trace["withheld"] += [[w.text, w.reason] for w in checked.withheld]
+            problems = [f"{w.text!r}: {w.reason}" for w in checked.withheld]
+            if checked.action == "broken":
+                trace["withheld"].append(["", checked.reason])
+                problems.append(f"The reply could not be used: {checked.reason}")
+            return raw, checked, problems
+
+        raw, first, problems = attempt(prompt)
+        if not problems:
+            return first
+        try:
+            _, second, _ = attempt(retry_prompt(prompt, raw, problems))
+        except ModelError as error:
+            log.warning("No second reply from the model: %s", error)
+            return first
+        usable = second.action in ("clarify", "decline") or second.sentences
+        return second if usable or not first.sentences else first
 
     def _no_answer(self, reason: str) -> dict:
         text = {"not_in_docs": NOT_IN_DOCS, "out_of_scope": OUT_OF_SCOPE, "not_supported": NOT_SUPPORTED, "unavailable": UNAVAILABLE}[
@@ -122,12 +167,22 @@ class Assistant:
                 {"n": numbers[n], "article": c.article, "title": c.title, "heading": c.heading, "anchor": c.anchor,
                  "updated": c.updated, "version": c.version, "internal": c.audience == "internal"}
             )  # fmt: skip
-        return {"kind": "answer", "sentences": sentences, "sources": sources, "handoff": bool(checked.withheld)}
+        notices, undecided = _contradictions(checked, hits)
+        return {
+            "kind": "answer",
+            "sentences": sentences,
+            "sources": sources,
+            "notices": notices,
+            "handoff": bool(checked.withheld) or undecided,
+        }
 
     # --- passing it to a person -----------------------------------------------------------------------
 
-    def hand_off(self, conversation_id: str, viewer: Viewer) -> tuple[str, dict]:
-        """Open a ticket for a conversation. Asking twice gives the same ticket."""
+    def hand_off(self, conversation_id: str, viewer: Viewer, contact: str = "") -> tuple[str, dict]:
+        """Open a ticket for a conversation. Asking twice gives the same ticket and delivers it once."""
+        contact = contact.strip()
+        if contact and (len(contact) > 254 or not EMAIL.fullmatch(contact)):
+            raise ValueError("The email address is not complete")
         conversation = self._conversation(conversation_id, viewer)
         if not conversation.turns:
             raise UnknownConversation
@@ -140,10 +195,58 @@ class Assistant:
         body = {
             "question": last.standalone,
             "asked_as": last.question,
-            "reason": last.reply.get("reason") or "requested by the customer",
+            "contact": contact,
+            "reason": last.reply.get("reason") or "requested",
             "summary": [
                 {"customer": t.question, "outcome": outcomes[t.reply["kind"]], "help_desk": said(t.reply)} for t in conversation.turns
             ],
             "articles_shown": [{"article": a, "title": t} for a, t in read.items()],
         }
-        return self.store.open_ticket(f"T-{secrets.token_hex(4).upper()}", conversation_id, body, _now())
+        waiting = "waiting" if self.destination else "local"
+        ticket, body, new = self.store.open_ticket(f"T-{secrets.token_hex(4).upper()}", conversation_id, body, _now(), waiting)
+        if new and self.destination:
+            self.deliver(ticket, body)
+        return ticket, body
+
+    def deliver(self, ticket_id: str, body: dict) -> str:
+        """Send a stored ticket on. Returns its new delivery state; a failure is a state, not an exception."""
+        if not self.destination:
+            return "local"
+        try:
+            number = self.destination.send(
+                {"id": ticket_id, **{k: body[k] for k in ("question", "contact", "reason", "summary", "articles_shown")}}
+            )
+            state = f"sent:{self.destination.name}" + (f":{number}" if number else "")
+        except DeliveryError as error:
+            log.warning("Ticket %s was not delivered: %s", ticket_id, error)
+            state = f"failed:{error}"
+        self.store.mark_ticket(ticket_id, delivery=state)
+        return state
+
+
+def _contradictions(checked: Checked, hits: list[Hit]) -> tuple[list[dict], bool]:
+    """What to tell the customer when the answer rests on a figure that another article contradicts.
+
+    Returns (notices, whether a person has to decide because both articles have the same date).
+    """
+    notices: dict[str, dict] = {}
+    undecided = False
+    for sentence in checked.sentences:
+        stated = {f.key() for f in figures(sentence.text)}
+        for n in sentence.cites:
+            for conflict in hits[n - 1].conflicts:
+                cited, other = conflict.newer, conflict.older
+                if hits[n - 1].chunk.id == other.chunk.id:  # only possible while neither side has won
+                    cited, other = other, cited
+                if not stated & {f.key() for f in figures(cited.says)}:
+                    continue
+                older, newer = other.chunk, cited.chunk
+                if conflict.settled:
+                    text = f"An older article, \u201c{older.title}\u201d ({_month(older.updated)}), says {other.says}. This answer follows the newer one ({_month(newer.updated)})."
+                else:
+                    text = f"Two articles disagree here: \u201c{older.title}\u201d says {other.says}. A person should confirm which one is right."
+                    undecided = True
+                notices.setdefault(
+                    older.article, {"text": text, "article": older.article, "title": older.title, "settled": conflict.settled}
+                )
+    return list(notices.values()), undecided

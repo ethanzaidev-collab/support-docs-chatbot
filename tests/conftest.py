@@ -17,16 +17,19 @@ from supportbot.offline import OfflineLLM
 from supportbot.retrieval import Retriever
 from supportbot.settings import ROOT, Settings
 from supportbot.store import PostgresStore, SQLiteStore
+from supportbot.vocabulary import Vocabulary
 
 ARTICLES = ROOT / "content" / "help_center"
 PG_DSN = os.environ.get("SUPPORTBOT_TEST_PG_DSN", "")
 BACKENDS = ["sqlite", pytest.param("postgres", marks=pytest.mark.skipif(not PG_DSN, reason="SUPPORTBOT_TEST_PG_DSN is not set"))]
 TOKEN = "test-token-that-is-long-enough"
+ADMIN_TOKEN = "admin-token-that-is-long-enough"
+VOCABULARY = Vocabulary.load(ROOT / "content" / "vocabulary.yml")
 
 
 @pytest.fixture(autouse=True)
 def no_keys(monkeypatch):
-    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LLM_PROVIDER", "DATABASE_URL", "AGENT_TOKEN"):
+    for name in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "LLM_PROVIDER", "DATABASE_URL", "AGENT_TOKEN", "ADMIN_TOKEN"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -64,20 +67,30 @@ def full_library(request, tmp_path_factory):
 
 @pytest.fixture
 def make_assistant():
-    def make(library: Library, llm=None, embedder: object = "same") -> Assistant:
+    def make(library: Library, llm=None, embedder: object = "same", destination=None) -> Assistant:
         embedder = library.embedder if embedder == "same" else embedder
-        return Assistant(library.store, Retriever(library.store, embedder), llm or OfflineLLM(), "Rosterwren")
+        retriever = Retriever(library.store, embedder, VOCABULARY)
+        return Assistant(library.store, retriever, llm or OfflineLLM(VOCABULARY), "Rosterwren", destination)
 
     return make
 
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
-    return replace(Settings(), data_dir=tmp_path, embedder="none", llm_provider="offline", agent_token=TOKEN)
+    return replace(
+        Settings(),
+        data_dir=tmp_path,
+        embedder="none",
+        llm_provider="offline",
+        agent_token=TOKEN,
+        admin_token=ADMIN_TOKEN,
+        rate_limit="off",
+        daily_limit="off",
+    )
 
 
 class ScriptedLLM:
-    """Replies with what the test wrote and keeps the prompts it was sent."""
+    """Replies with what the test wrote, the last reply again and again, and keeps the prompts it was sent."""
 
     name = "scripted"
 
@@ -86,7 +99,7 @@ class ScriptedLLM:
 
     def complete(self, system: str, user: str, schema: dict) -> str:
         self.prompts.append((system, user))
-        reply = self.replies.pop(0)
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
         if isinstance(reply, Exception):
             raise reply
         return reply

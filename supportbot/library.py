@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .documents import Article, ArticleError, parse
@@ -48,7 +50,7 @@ class Library:
         file cannot be read any more keeps its last good version, and the report says so.
         """
         report = ImportReport(embedded=self.match_embedder())
-        known = self.store.origins()
+        known, retired = self.store.origins(), self.store.retired()
         seen: dict[str, Path] = {}
         for path in sorted(p for p in folder.rglob("*") if p.suffix.lower() in FORMATS and p.is_file()):
             name = path.stem
@@ -60,6 +62,8 @@ class Library:
             digest = hashlib.sha256(data).hexdigest()
             if name in known and known[name][0] == digest:
                 report.unchanged += 1
+                continue
+            if retired.get(name) == digest:
                 continue
             try:
                 article = parse(name, data.decode("utf-8"), FORMATS[path.suffix.lower()])
@@ -74,6 +78,20 @@ class Library:
                 report.removed.append(name)
         return report
 
-    def edit(self, article_id: str, source: str, format: str) -> Article:
+    def edit(self, article_id: str, source: str, format: str, expected: int | None = None) -> Article:
         """Save a new text for an article. Its old passages are gone from the index when this returns."""
-        return self.store.save(parse(article_id, source, format), None, self._embed)
+        return self.store.save(parse(article_id, source, format), None, self._embed, expected)
+
+
+def stamp(source: str, format: str, before: str | None) -> str:
+    """The text with today as its date, if the text changed and the writer left the old date in place.
+
+    Between two articles that disagree the newer one is believed, so a forgotten date would make a
+    correction lose against the mistake it corrects.
+    """
+    today = datetime.now(UTC).date().isoformat()
+    pattern = r"^(updated:[ \t]*).*$" if format == "md" else r"""(<meta\s+name=["']updated["']\s+content=["'])[^"']*"""
+    date = re.search(pattern, source, re.M)
+    if before is None or source == before or not date or date[0] not in before:
+        return source
+    return source[: date.start()] + date[1] + today + source[date.end() :]

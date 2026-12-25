@@ -14,7 +14,7 @@ from supportbot.web import create_app
 
 @pytest.fixture
 def client(full_library, make_assistant, settings):
-    return TestClient(create_app(make_assistant(full_library), settings))
+    return TestClient(create_app(make_assistant(full_library), full_library, settings))
 
 
 def test_a_conversation_over_http(client):
@@ -23,7 +23,7 @@ def test_a_conversation_over_http(client):
     assert second["conversation"] == first["conversation"] and len(first["conversation"]) >= 32
     assert "30 days" in second["reply"]["sentences"][0]["text"]
     ticket = client.post("/api/handoff", json={"conversation": first["conversation"]}).json()
-    assert ticket["ticket"].startswith("T-") and len(ticket["summary"]) == 2
+    assert ticket["ticket"].startswith("T-") and ticket["question"].endswith("And for annual plans?")
     assert client.post("/api/handoff", json={"conversation": first["conversation"]}).json() == ticket
 
 
@@ -48,7 +48,7 @@ def test_an_article_is_sent_as_data(client):
 
 
 def test_the_page_may_only_be_framed_by_the_listed_sites(full_library, make_assistant, settings):
-    app = create_app(make_assistant(full_library), replace(settings, embed_origins=("https://www.shop.example",)))
+    app = create_app(make_assistant(full_library), full_library, replace(settings, embed_origins=("https://www.shop.example",)))
     policy = TestClient(app).get("/embed").headers["content-security-policy"]
     assert "frame-ancestors 'self' https://www.shop.example" in policy
     assert "default-src 'none'" in policy and "unsafe" not in policy

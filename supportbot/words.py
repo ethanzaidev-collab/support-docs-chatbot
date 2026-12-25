@@ -84,8 +84,13 @@ class BM25:
 
     def scores(self, query: Iterable[str]) -> dict[int, float]:
         out: dict[int, float] = defaultdict(float)
-        for term in set(query):
+        for term in dict.fromkeys(query):
             weight = self.idf(term)
             for n, value in self.postings.get(term, ()):
                 out[n] += weight * value
         return dict(out)
+
+    def holding(self, phrase: Sequence[str]) -> set[int]:
+        """The documents that contain every word of a phrase."""
+        found = [{n for n, _ in self.postings.get(term, ())} for term in phrase]
+        return set.intersection(*found) if found else set()

@@ -1,6 +1,6 @@
-"""The HTTP API, and the page inside the chat window."""
+"""The HTTP API for customers, and the pages. What staff can do is in desk.py."""
 
-# No "from __future__ import annotations" here: FastAPI has to see the real types, and one is made inside a function.
+# No "from __future__ import annotations" here: FastAPI has to see the real types, and some are made inside a function.
 import hmac
 from pathlib import Path
 from typing import Annotated
@@ -9,13 +9,23 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .assistant import MAX_QUESTION, Assistant, UnknownConversation
+from .assistant import MAX_QUESTION, Assistant, TooLong, UnknownConversation
+from .desk import desk_routes
 from .documents import Article
+from .library import Library
+from .limits import Limiter
 from .settings import Settings
-from .viewer import AGENT, CUSTOMER, Viewer
+from .viewer import ADMIN, AGENT, CUSTOMER, Viewer
 
 STATIC = Path(__file__).resolve().parent / "static"
-FILES = {"widget.js": "text/javascript", "chat.js": "text/javascript", "chat.css": "text/css"}
+FILES = {
+    "widget.js": "text/javascript",
+    "chat.js": "text/javascript",
+    "desk.js": "text/javascript",
+    "base.css": "text/css",
+    "chat.css": "text/css",
+    "desk.css": "text/css",
+}
 
 
 class ChatRequest(BaseModel):
@@ -29,6 +39,7 @@ class HandoffRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     conversation: str = Field(max_length=64)
+    contact: str = Field(default="", max_length=254)
 
 
 def article_view(article: Article) -> dict:
@@ -46,22 +57,41 @@ def article_view(article: Article) -> dict:
     }
 
 
-def create_app(assistant: Assistant, settings: Settings) -> FastAPI:
-    app = FastAPI(title="Support docs chatbot", docs_url=None, redoc_url=None, openapi_url=None)
-    ancestors = " ".join(["'self'", *settings.embed_origins])
-    page_policy = (
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; "
-        f"base-uri 'none'; form-action 'none'; frame-ancestors {ancestors}"
-    )
+def _policy(ancestors: str) -> dict[str, str]:
+    return {
+        "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; "
+        f"img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors {ancestors}"
+    }
 
-    def viewer(authorization: Annotated[str | None, Header()] = None) -> Viewer:
+
+def create_app(assistant: Assistant, library: Library, settings: Settings) -> FastAPI:
+    app = FastAPI(title="Support docs chatbot", docs_url=None, redoc_url=None, openapi_url=None)
+    tokens = [(token, viewer) for token, viewer in ((settings.agent_token, AGENT), (settings.admin_token, ADMIN)) if token]
+    questions, everyone = Limiter.parse(settings.rate_limit), Limiter.parse(settings.daily_limit)
+    reads, handoffs, wrong_tokens = Limiter(120, 60), Limiter(5, 300), Limiter(10, 300)
+
+    def caller(request: Request) -> str:
+        """The address the connection comes from. Behind a proxy, start uvicorn so that it reads the proxy's header."""
+        return request.client.host if request.client else "unknown"
+
+    def allow(limiter: Limiter, who: str) -> None:
+        wait = limiter.wait(who)
+        if wait:
+            raise HTTPException(429, f"That was a lot of requests. Please try again in {_duration(wait)}.", {"Retry-After": str(wait)})
+
+    def viewer(request: Request, authorization: Annotated[str | None, Header()] = None) -> Viewer:
         """No credential means a customer. A wrong one is refused: it must not look like a working customer session."""
         if authorization is None:
             return CUSTOMER
-        scheme, _, token = authorization.partition(" ")
-        if settings.agent_token and scheme.lower() == "bearer" and hmac.compare_digest(token.encode(), settings.agent_token.encode()):
-            return AGENT
-        raise HTTPException(401, "This access token is not valid.")
+        wait = wrong_tokens.blocked(caller(request))
+        if wait:
+            raise HTTPException(429, f"Too many wrong access tokens. Try again in {_duration(wait)}.", {"Retry-After": str(wait)})
+        scheme, _, given = authorization.partition(" ")
+        found = [v for token, v in tokens if hmac.compare_digest(given.encode(), token.encode())]  # compares with every token, always
+        if scheme.lower() != "bearer" or not found:
+            wrong_tokens.wait(caller(request))
+            raise HTTPException(401, "This access token is not valid.")
+        return found[0]
 
     As = Annotated[Viewer, Depends(viewer)]
 
@@ -82,33 +112,47 @@ def create_app(assistant: Assistant, settings: Settings) -> FastAPI:
         return {"brand": settings.brand, "offline": assistant.llm.name == "offline"}
 
     @app.post("/api/chat")
-    def chat(body: ChatRequest, who: As) -> dict:
+    def chat(body: ChatRequest, who: As, request: Request) -> dict:
+        allow(questions, caller(request))
+        allow(everyone, "everyone")  # a cap on what the model can cost in a day, whoever is asking
         try:
             conversation, reply = assistant.ask(body.message, who, body.conversation)
         except UnknownConversation:
             raise HTTPException(404, "This conversation has ended. Start a new one.") from None
+        except TooLong:
+            raise HTTPException(409, "This conversation has become very long. Start a new one, or pass it to a person.") from None
         except ValueError:
             raise HTTPException(422, "Type a question first.") from None
         return {"conversation": conversation, "reply": reply}
 
     @app.get("/api/articles/{article_id}")
-    def article(article_id: str, who: As) -> dict:
+    def article(article_id: str, who: As, request: Request) -> dict:
+        allow(reads, caller(request))
         found = assistant.store.article(article_id, who)
         if found is None:  # the same answer for "does not exist" and "not for you"
             raise HTTPException(404, "There is no such article.")
         return article_view(found)
 
     @app.post("/api/handoff")
-    def handoff(body: HandoffRequest, who: As) -> dict:
+    def handoff(body: HandoffRequest, who: As, request: Request) -> dict:
+        allow(handoffs, caller(request))
         try:
-            ticket, content = assistant.hand_off(body.conversation, who)
+            ticket, content = assistant.hand_off(body.conversation, who, body.contact)
         except UnknownConversation:
             raise HTTPException(404, "This conversation has ended. Start a new one.") from None
-        return {"ticket": ticket, "question": content["question"], "summary": content["summary"]}
+        except ValueError:
+            raise HTTPException(422, "That email address does not look complete.") from None
+        return {"ticket": ticket, "question": content["question"], "contact": content["contact"]}
+
+    app.include_router(desk_routes(assistant, library, settings, viewer, article_view))
 
     @app.get("/embed")
     def embed() -> Response:
-        return FileResponse(STATIC / "chat.html", media_type="text/html", headers={"Content-Security-Policy": page_policy})
+        return FileResponse(STATIC / "chat.html", media_type="text/html", headers=_policy(" ".join(["'self'", *settings.embed_origins])))
+
+    @app.get("/desk")
+    def desk() -> Response:
+        return FileResponse(STATIC / "desk.html", media_type="text/html", headers=_policy("'none'"))
 
     @app.get("/{name}")
     def static(name: str) -> Response:
@@ -117,3 +161,9 @@ def create_app(assistant: Assistant, settings: Settings) -> FastAPI:
         return FileResponse(STATIC / name, media_type=FILES[name], headers={"Cache-Control": "no-cache"})
 
     return app
+
+
+def _duration(seconds: int) -> str:
+    if seconds < 90:
+        return f"{seconds} seconds"
+    return f"{round(seconds / 60)} minutes" if seconds < 5400 else f"{round(seconds / 3600)} hours"

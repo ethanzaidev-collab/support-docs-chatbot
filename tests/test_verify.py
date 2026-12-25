@@ -94,8 +94,8 @@ def test_malformed_sentences_are_never_shown(sentences):
 
 
 def test_markup_is_taken_out_of_the_text():
-    done = check(answer(("You have **14 days** <b>now</b> ![x](y).", [1])), HITS)
-    assert done.sentences[0].text == "You have 14 days now x."
+    done = check(answer(("You have **14 days** for a <b>refund</b> ![charge](y).", [1])), HITS)
+    assert done.sentences[0].text == "You have 14 days for a refund charge."
 
 
 def test_clarify():

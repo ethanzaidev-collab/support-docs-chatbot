@@ -1,0 +1,38 @@
+# Words of this business. A client fills this in with the terms their customers really use.
+
+# Phrases that mean the same to a customer. A question with one of them also finds the others.
+same:
+  - [two-factor authentication, two factor, 2FA, MFA, two-step verification]
+  - [single sign-on, SSO]
+  - [text message, text, SMS]
+  - [price, cost, fee]
+  - [refund, money back, reimbursement]
+  - [annual, yearly, per year, a year]
+  - [monthly, per month, a month]
+  - [schedule, rota, roster, timetable]
+  - [coworker, colleague, teammate]
+  - [time off, vacation, annual leave, PTO, day off]
+  - [staff, employee, worker]
+  - [sign in, log in, login]
+  - [sign out, log out, logout]
+  - [delete, erase, wipe]
+  - [phone, mobile, cell phone]
+  - [clock in, punch in]
+  - [clock out, punch out]
+  - [invoice, bill]
+  - [declined, rejected]
+  - [spreadsheet, CSV file, CSV]
+  - [swap, trade]
+  - [uptime, availability of the service]
+  - [permission, access right]
+  - [cancel, terminate]
+  - [free trial, trial]
+  - [limit, maximum, cap]
+
+# Phrases that exclude each other. Two statements about different ones are not a contradiction.
+# With a capital letter an entry matches only when it is written that way ("Team" the plan, not "your team").
+different:
+  - [monthly, annual]
+  - [Starter, Team, Business]
+  - [staff, manager, owner]
+  - [iOS, Android]

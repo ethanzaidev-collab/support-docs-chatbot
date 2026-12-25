@@ -87,6 +87,15 @@ def answer_prompt(question: str, hits: list[Hit], may_clarify: bool) -> str:
     return "\n".join(lines)
 
 
+def retry_prompt(prompt: str, rejected: str, problems: list[str]) -> str:
+    """The same request once more, with what was wrong with the first reply."""
+    note = json.dumps({"rejected_reply": rejected[:6000], "problems": problems}, ensure_ascii=False)
+    return (
+        f"{prompt}\n\nA first reply to this was checked against the passages and rejected:\n{note}\n"
+        "Write a new reply that avoids these problems. If the passages do not support an answer, decline."
+    )
+
+
 def said(reply: dict) -> str:
     """What the customer saw, as text: the bot's half of the conversation for the next prompt."""
     if reply["kind"] == "answer":

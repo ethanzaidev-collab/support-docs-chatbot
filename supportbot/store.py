@@ -9,6 +9,7 @@ There is no method that returns "everything" to the answering path.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import threading
@@ -22,6 +23,7 @@ import numpy as np
 from .documents import Article, Block, Chunk, Section, chunks_of
 from .viewer import VIEWERS, Viewer
 
+SCHEMA = "2"
 _CHUNK_FIELDS = ("id", "article", "title", "heading", "anchor", "category", "audience", "updated", "version", "text")
 
 
@@ -32,11 +34,24 @@ class Turn:
     reply: dict
 
 
+class StoreError(RuntimeError):
+    pass
+
+
+class Outdated(StoreError):
+    """Somebody else saved the article first."""
+
+
 @dataclass(frozen=True)
 class Conversation:
     id: str
     viewer: Viewer
     turns: tuple[Turn, ...]
+
+
+def reference(conversation_id: str) -> str:
+    """A name for a conversation that is safe to show to staff: the id itself would let its holder continue it."""
+    return hashlib.sha256(conversation_id.encode()).hexdigest()[:12]
 
 
 def _sections_json(article: Article) -> str:
@@ -79,6 +94,12 @@ class Store:
             self._prepare(run)
             for statement in self._tables():
                 run(statement)
+            found = run("SELECT value FROM meta WHERE key = 'schema'")
+            if not found and run("SELECT 1 FROM articles LIMIT 1"):
+                found = [("1",)]
+            if found and found[0][0] != SCHEMA:
+                raise StoreError("This database was made by another version of the app. Use an empty DATA_DIR or DATABASE_URL.")
+            run("INSERT INTO meta (key, value) VALUES ('schema', ?) ON CONFLICT (key) DO NOTHING", (SCHEMA,))
             run("INSERT INTO meta (key, value) VALUES ('revision', '0') ON CONFLICT (key) DO NOTHING")
 
     def _prepare(self, run) -> None:
@@ -98,11 +119,19 @@ class Store:
                 category TEXT NOT NULL, audience TEXT NOT NULL CHECK (audience IN ('public', 'internal')),
                 updated TEXT NOT NULL, version INTEGER NOT NULL, text TEXT NOT NULL, embedding {self.vector_type})""",
             "CREATE INDEX IF NOT EXISTS chunks_by_audience ON chunks (audience)",
-            "CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, viewer TEXT NOT NULL, started TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS retired (id TEXT PRIMARY KEY, origin_hash TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS dismissed (key TEXT PRIMARY KEY, noted TEXT NOT NULL)",
+            """CREATE TABLE IF NOT EXISTS conversations (
+                id TEXT PRIMARY KEY, ref TEXT NOT NULL UNIQUE, viewer TEXT NOT NULL, started TEXT NOT NULL)""",
             f"""CREATE TABLE IF NOT EXISTS turns (
                 id {self.serial}, conversation TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
-                question TEXT NOT NULL, standalone TEXT NOT NULL, reply TEXT NOT NULL, trace TEXT NOT NULL, asked TEXT NOT NULL)""",
-            "CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, conversation TEXT NOT NULL UNIQUE, opened TEXT NOT NULL, body TEXT NOT NULL)",
+                question TEXT NOT NULL, standalone TEXT NOT NULL, outcome TEXT NOT NULL,
+                reply TEXT NOT NULL, trace TEXT NOT NULL, asked TEXT NOT NULL)""",
+            "CREATE INDEX IF NOT EXISTS turns_by_conversation ON turns (conversation, id)",
+            "CREATE TABLE IF NOT EXISTS cited (article TEXT NOT NULL, conversation TEXT NOT NULL REFERENCES conversations (id) ON DELETE CASCADE)",
+            """CREATE TABLE IF NOT EXISTS tickets (
+                id TEXT PRIMARY KEY, conversation TEXT NOT NULL UNIQUE REFERENCES conversations (id) ON DELETE CASCADE,
+                opened TEXT NOT NULL, status TEXT NOT NULL, delivery TEXT NOT NULL, body TEXT NOT NULL)""",
         ]
 
     def _connection(self):
@@ -158,18 +187,22 @@ class Store:
         with self._transaction() as run:
             return {r[0]: (r[1], r[2]) for r in run("SELECT id, origin_hash, format FROM articles")}
 
-    def save(self, article: Article, origin_hash: str | None, embed) -> Article:
+    def save(self, article: Article, origin_hash: str | None, embed, expected: int | None = None) -> Article:
         """Replace an article and all its chunks in one step, so no old passage outlives the edit.
 
         `embed` turns a list of texts into vectors, or is None. With origin_hash None the hash of the
         last import is kept: an edit made here is not undone by the next import of an unchanged file.
+        With `expected`, the save fails unless that is still the current version (0: no such article yet).
         """
         chunks = chunks_of(article)
         texts = [f"{c.title}\n{c.heading}\n{c.text}" for c in chunks]
         vectors = embed(texts) if embed and texts else [None] * len(texts)
         with self._transaction(write=True) as run:
             known = run("SELECT version, origin_hash FROM articles WHERE id = ?", (article.id,))
+            if expected is not None and expected != (known[0][0] if known else 0):
+                raise Outdated
             version = known[0][0] + 1 if known else 1
+            run("DELETE FROM retired WHERE id = ?", (article.id,))
             origin = origin_hash if origin_hash is not None else (known[0][1] if known else "")
             run("DELETE FROM chunks WHERE article = ?", (article.id,))
             run(
@@ -191,10 +224,35 @@ class Store:
             self._bump(run)
         return replace(article, version=version)
 
-    def remove(self, article_id: str) -> None:
+    def remove(self, article_id: str, retire: bool = False) -> bool:
+        """Delete an article and its passages. A retired one stays away until its file changes."""
         with self._transaction(write=True) as run:
+            known = run("SELECT origin_hash FROM articles WHERE id = ?", (article_id,))
+            if known and retire:
+                run(
+                    "INSERT INTO retired (id, origin_hash) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET origin_hash = excluded.origin_hash",
+                    (article_id, known[0][0]),
+                )
             run("DELETE FROM chunks WHERE article = ?", (article_id,))
             run("DELETE FROM articles WHERE id = ?", (article_id,))
+            self._bump(run)
+        return bool(known)
+
+    def retired(self) -> dict[str, str]:
+        with self._transaction() as run:
+            return dict(run("SELECT id, origin_hash FROM retired"))
+
+    def dismissed(self) -> set[str]:
+        """Contradictions a person has looked at and found to be none."""
+        with self._transaction() as run:
+            return {r[0] for r in run("SELECT key FROM dismissed")}
+
+    def dismiss(self, key: str, undo: bool, now: str) -> None:
+        with self._transaction(write=True) as run:
+            if undo:
+                run("DELETE FROM dismissed WHERE key = ?", (key,))
+            else:
+                run("INSERT INTO dismissed (key, noted) VALUES (?, ?) ON CONFLICT (key) DO NOTHING", (key, now))
             self._bump(run)
 
     def embed_all(self, embed) -> int:
@@ -243,7 +301,10 @@ class Store:
 
     def start(self, conversation_id: str, viewer: Viewer, now: str) -> None:
         with self._transaction(write=True) as run:
-            run("INSERT INTO conversations (id, viewer, started) VALUES (?, ?, ?)", (conversation_id, viewer.kind, now))
+            run(
+                "INSERT INTO conversations (id, ref, viewer, started) VALUES (?, ?, ?, ?)",
+                (conversation_id, reference(conversation_id), viewer.kind, now),
+            )
 
     def conversation(self, conversation_id: str, viewer: Viewer) -> Conversation | None:
         """A conversation belongs to the kind of viewer who started it. Anyone else gets None."""
@@ -259,19 +320,130 @@ class Store:
     def add_turn(self, conversation_id: str, turn: Turn, trace: dict, now: str) -> None:
         with self._transaction(write=True) as run:
             run(
-                "INSERT INTO turns (conversation, question, standalone, reply, trace, asked) VALUES (?, ?, ?, ?, ?, ?)",
-                (conversation_id, turn.question, turn.standalone, json.dumps(turn.reply), json.dumps(trace), now),
-            )
+                "INSERT INTO turns (conversation, question, standalone, outcome, reply, trace, asked) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (conversation_id, turn.question, turn.standalone, turn.reply.get("reason") or turn.reply["kind"],
+                 json.dumps(turn.reply), json.dumps(trace), now),
+            )  # fmt: skip
+            for article in dict.fromkeys(s["article"] for s in turn.reply.get("sources", [])):
+                run("INSERT INTO cited (article, conversation) VALUES (?, ?)", (article, conversation_id))
 
-    def open_ticket(self, ticket_id: str, conversation_id: str, body: dict, now: str) -> tuple[str, dict]:
-        """Save a ticket. A conversation has one: asking again returns the first, unchanged."""
+    def forget_before(self, moment: str) -> int:
+        """Delete conversations that started before a moment, with their turns and tickets."""
+        with self._transaction(write=True) as run:
+            gone = run("SELECT COUNT(*) FROM conversations WHERE started < ?", (moment,))[0][0]
+            run("DELETE FROM conversations WHERE started < ?", (moment,))
+        return gone
+
+    # --- tickets --------------------------------------------------------------------------------------
+
+    def open_ticket(self, ticket_id: str, conversation_id: str, body: dict, now: str, delivery: str = "local") -> tuple[str, dict, bool]:
+        """(id, body, whether it is new). A conversation has one ticket: asking again returns the first, unchanged."""
         with self._transaction(write=True) as run:
             run(
-                "INSERT INTO tickets (id, conversation, opened, body) VALUES (?, ?, ?, ?) ON CONFLICT (conversation) DO NOTHING",
-                (ticket_id, conversation_id, now, json.dumps(body)),
+                """INSERT INTO tickets (id, conversation, opened, status, delivery, body) VALUES (?, ?, ?, 'open', ?, ?)
+                   ON CONFLICT (conversation) DO NOTHING""",
+                (ticket_id, conversation_id, now, delivery, json.dumps(body)),
             )
             row = run("SELECT id, body FROM tickets WHERE conversation = ?", (conversation_id,))[0]
-        return row[0], json.loads(row[1])
+        return row[0], json.loads(row[1]), row[0] == ticket_id
+
+    def tickets(self, viewer: Viewer, ticket_id: str | None = None) -> list[dict]:
+        self._only(viewer.staff)
+        where, params = ("WHERE t.id = ?", (ticket_id,)) if ticket_id else ("", ())
+        with self._transaction() as run:
+            rows = run(
+                f"""SELECT t.id, t.opened, t.status, t.delivery, t.body, c.ref FROM tickets t JOIN conversations c ON c.id = t.conversation
+                    {where} ORDER BY t.opened DESC, t.id LIMIT 200""",
+                params,
+            )
+        return [{"id": r[0], "opened": r[1], "status": r[2], "delivery": r[3], "conversation": r[5], **json.loads(r[4])} for r in rows]
+
+    def mark_ticket(self, ticket_id: str, *, status: str | None = None, delivery: str | None = None) -> bool:
+        with self._transaction(write=True) as run:
+            if not run("SELECT 1 FROM tickets WHERE id = ?", (ticket_id,)):
+                return False
+            if status:
+                run("UPDATE tickets SET status = ? WHERE id = ?", (status, ticket_id))
+            if delivery:
+                run("UPDATE tickets SET delivery = ? WHERE id = ?", (delivery, ticket_id))
+        return True
+
+    # --- for the people who run the help desk ---------------------------------------------------------
+
+    @staticmethod
+    def _only(allowed: bool) -> None:
+        if not allowed:
+            raise PermissionError("This viewer may not read that")
+
+    def list_conversations(self, viewer: Viewer, unanswered: bool = False, limit: int = 100) -> list[dict]:
+        self._only(viewer.manages)
+        having = "HAVING SUM(CASE WHEN t.outcome IN ('not_in_docs', 'not_supported') THEN 1 ELSE 0 END) > 0" if unanswered else ""
+        with self._transaction() as run:
+            rows = run(
+                f"""SELECT c.ref, c.viewer, c.started, COUNT(t.id), MAX(t.asked), MIN(t.id),
+                           SUM(CASE WHEN t.outcome = 'answer' THEN 1 ELSE 0 END),
+                           SUM(CASE WHEN t.outcome IN ('not_in_docs', 'not_supported', 'out_of_scope', 'unavailable') THEN 1 ELSE 0 END)
+                    FROM conversations c JOIN turns t ON t.conversation = c.id
+                    GROUP BY c.id, c.ref, c.viewer, c.started {having} ORDER BY MAX(t.id) DESC LIMIT ?""",
+                (limit,),
+            )
+            first = (
+                {
+                    r[0]: r[1]
+                    for r in run(f"SELECT id, question FROM turns WHERE id IN ({', '.join('?' * len(rows))})", [r[5] for r in rows])
+                }
+                if rows
+                else {}
+            )
+        return [
+            {"ref": r[0], "viewer": r[1], "started": r[2], "turns": int(r[3]), "last": r[4], "first_question": first[r[5]], "answered": int(r[6]), "unanswered": int(r[7])}
+            for r in rows
+        ]  # fmt: skip
+
+    def read_conversation(self, viewer: Viewer, ref: str) -> list[dict] | None:
+        self._only(viewer.manages)
+        with self._transaction() as run:
+            rows = run(
+                """SELECT t.question, t.standalone, t.reply, t.trace, t.asked FROM turns t JOIN conversations c ON c.id = t.conversation
+                   WHERE c.ref = ? ORDER BY t.id""",
+                (ref,),
+            )
+        return [
+            {"question": r[0], "standalone": r[1], "reply": json.loads(r[2]), "trace": json.loads(r[3]), "asked": r[4]} for r in rows
+        ] or None
+
+    def unanswered(self, viewer: Viewer, limit: int = 500) -> list[tuple[str, str, str]]:
+        """(question, conversation ref, when) for what customers asked and the articles do not cover, oldest first."""
+        self._only(viewer.manages)
+        with self._transaction() as run:
+            rows = run(
+                """SELECT t.standalone, c.ref, t.asked FROM turns t JOIN conversations c ON c.id = t.conversation
+                   WHERE c.viewer = 'customer' AND t.outcome IN ('not_in_docs', 'not_supported') ORDER BY t.id DESC LIMIT ?""",
+                (limit,),
+            )
+        return [tuple(r) for r in reversed(rows)]
+
+    def list_articles(self, viewer: Viewer) -> list[dict]:
+        self._only(viewer.manages)
+        with self._transaction() as run:
+            rows = run(
+                """SELECT a.id, a.title, a.category, a.audience, a.updated, a.version, a.flags, COALESCE(c.times, 0)
+                   FROM articles a LEFT JOIN (SELECT article, COUNT(*) AS times FROM cited GROUP BY article) c ON c.article = a.id"""
+            )
+        names = ("id", "title", "category", "audience", "updated", "version")
+        return sorted(
+            ({**dict(zip(names, r[:6], strict=True)), "flags": json.loads(r[6]), "cited": int(r[7])} for r in rows),
+            key=lambda a: (a["title"].lower(), a["id"]),
+        )
+
+    def totals(self, viewer: Viewer) -> dict[str, int]:
+        """How often each outcome occurred for customers."""
+        self._only(viewer.manages)
+        with self._transaction() as run:
+            rows = run(
+                "SELECT t.outcome, COUNT(*) FROM turns t JOIN conversations c ON c.id = t.conversation WHERE c.viewer = 'customer' GROUP BY t.outcome"
+            )
+        return {r[0]: int(r[1]) for r in rows}
 
 
 class SQLiteStore(Store):

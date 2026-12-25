@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import logging
+import secrets
 import threading
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -15,13 +19,31 @@ from .llm import make_llm
 from .retrieval import Retriever
 from .settings import ROOT, Settings, from_env
 from .store import open_store
+from .tickets import make_destination
+from .vocabulary import Vocabulary
 
 
 def build(settings: Settings) -> tuple[Assistant, Library]:
     store = open_store(settings.database_url, settings.data_dir)
     embedder = make_embedder(settings.embedder, settings.models_dir, settings.openai_embedding_model)
-    llm = make_llm(settings.llm_provider, settings.anthropic_model, settings.openai_model)
-    return Assistant(store, Retriever(store, embedder), llm, settings.brand), Library(store, embedder)
+    vocabulary = Vocabulary.load(settings.vocabulary)
+    llm = make_llm(settings.llm_provider, settings.anthropic_model, settings.openai_model, vocabulary)
+    destination = make_destination(
+        settings.tickets,
+        webhook_url=settings.ticket_webhook_url,
+        webhook_secret=settings.ticket_webhook_secret,
+        zendesk_subdomain=settings.zendesk_subdomain,
+        zendesk_token=settings.zendesk_token,
+    )
+    return Assistant(store, Retriever(store, embedder, vocabulary), llm, settings.brand, destination), Library(store, embedder)
+
+
+def _only_here(host: str) -> bool:
+    """Whether only this computer can reach the server."""
+    try:
+        return host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 say = partial(print, flush=True)  # shown at once, also when the output goes to a file
@@ -44,6 +66,9 @@ def main() -> None:
     settings = from_env()
     if settings.embedder in ("auto", "local") and not settings.models_dir.exists():
         say("First start: downloading the search model (67 MB) from Hugging Face. Set EMBEDDER=none to skip it.")
+    made_up = not settings.agent_token and not settings.admin_token and _only_here(settings.host)
+    if made_up:  # a trial on one's own computer: tokens that end with this run
+        settings = replace(settings, agent_token=secrets.token_urlsafe(24), admin_token=secrets.token_urlsafe(24))
     assistant, library = build(settings)
     report = library.import_folder(settings.articles_dir)
     say(f"Articles: {report.summary()}")
@@ -51,6 +76,9 @@ def main() -> None:
         say(f"  not imported: {name}: {why}")
     if command == "import":
         return
+    old = assistant.store.forget_before((datetime.now(UTC) - timedelta(days=settings.keep_days)).isoformat(timespec="seconds"))
+    if old:
+        say(f"Deleted {old} conversations older than {settings.keep_days} days.")
 
     import uvicorn
 
@@ -60,7 +88,11 @@ def main() -> None:
     threading.Thread(target=site.serve_forever, daemon=True).start()
     say(f"Model: {assistant.llm.name}   Search: {assistant.retriever.mode}")
     say(f"Open http://{settings.host}:{settings.demo_site_port} for the demo website with the chat window.")
-    uvicorn.run(create_app(assistant, settings), host=settings.host, port=settings.port, log_level="warning")
+    say(f"Open http://{settings.host}:{settings.port}/desk for the staff pages.")
+    if made_up:
+        say(f"  Administrator token for this run: {settings.admin_token}")
+        say(f"  Agent token for this run:         {settings.agent_token}")
+    uvicorn.run(create_app(assistant, library, settings), host=settings.host, port=settings.port, log_level="warning")
 
 
 if __name__ == "__main__":

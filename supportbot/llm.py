@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from typing import Protocol
 
+from .vocabulary import Vocabulary
+
 MAX_TOKENS = 4000
 
 
@@ -69,7 +71,7 @@ class OpenAILLM:
         return response.output_text
 
 
-def make_llm(provider: str, anthropic_model: str, openai_model: str) -> LLM:
+def make_llm(provider: str, anthropic_model: str, openai_model: str, vocabulary: Vocabulary | None = None) -> LLM:
     """An explicit provider, else the one whose key is set, else the offline stand-in."""
     from .offline import OfflineLLM
 
@@ -87,5 +89,5 @@ def make_llm(provider: str, anthropic_model: str, openai_model: str) -> LLM:
             raise ValueError("Set OPENAI_MODEL to the model you want to use")
         return OpenAILLM(openai_model)
     if provider == "offline":
-        return OfflineLLM()
+        return OfflineLLM(vocabulary)
     raise ValueError(f"LLM_PROVIDER must be anthropic, openai or offline, not {provider!r}")

@@ -79,7 +79,7 @@ def test_nothing_internal_is_sent_to_the_model_for_a_customer(full_library, make
 
 @pytest.fixture
 def client(full_library, make_assistant, settings):
-    return TestClient(create_app(make_assistant(full_library), settings))
+    return TestClient(create_app(make_assistant(full_library), full_library, settings))
 
 
 def test_the_api_never_shows_internal_text_to_a_customer(client, internal):
@@ -118,7 +118,7 @@ def test_a_wrong_token_is_refused_not_downgraded(client, value):
 def test_without_a_configured_token_nobody_is_an_agent(full_library, make_assistant, settings):
     from dataclasses import replace
 
-    client = TestClient(create_app(make_assistant(full_library), replace(settings, agent_token="")))
+    client = TestClient(create_app(make_assistant(full_library), full_library, replace(settings, agent_token="")))
     for value in ("Bearer ", "Bearer", "Bearer  "):
         assert client.get("/api/articles/internal-roadmap", headers={"Authorization": value}).status_code == 401
 

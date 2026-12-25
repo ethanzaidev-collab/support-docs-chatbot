@@ -131,6 +131,7 @@ def test_one_ticket_per_conversation_even_when_asked_at_once(store):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert len(results) == 8 and len({r[0] for r in results}) == 1 and len({r[1]["n"] for r in results}) == 1
+    assert sum(r[2] for r in results) == 1  # exactly one of them opened it, so it is delivered once
 
 
 def test_both_databases_find_the_same(full_library, tmp_path):

@@ -16,11 +16,14 @@ AUDIENCES = (PUBLIC, INTERNAL)
 class Viewer:
     kind: str
     audiences: tuple[str, ...]
+    staff: bool = False  # sees tickets
+    manages: bool = False  # sees conversations and changes articles
 
     def may_see(self, audience: str) -> bool:
         return audience in self.audiences
 
 
 CUSTOMER = Viewer("customer", (PUBLIC,))
-AGENT = Viewer("agent", (PUBLIC, INTERNAL))
-VIEWERS = {v.kind: v for v in (CUSTOMER, AGENT)}
+AGENT = Viewer("agent", (PUBLIC, INTERNAL), staff=True)
+ADMIN = Viewer("admin", (PUBLIC, INTERNAL), staff=True, manages=True)
+VIEWERS = {v.kind: v for v in (CUSTOMER, AGENT, ADMIN)}

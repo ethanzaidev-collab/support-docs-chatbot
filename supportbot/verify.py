@@ -4,7 +4,11 @@ A citation written by a model is a claim, not evidence. Here each sentence has t
 
 1. It cites at least one passage, and only passages that this search really returned.
 2. Every figure in it (amount, date, time, percentage, duration, count, code) is in a passage it cites.
-3. It contains no address, link or phone number that its passages do not contain.
+3. It contains no address or link that its passages do not contain.
+4. At least half of its words that carry meaning are in those passages, synonyms included.
+5. It does not deny what the closest statement of the passage affirms, or the other way round.
+
+Points 4 and 5 compare words. They stop an invented or a turned-round sentence, not every wrong one.
 
 A sentence that fails is withdrawn as a whole. It is never repaired, because a repaired sentence would
 be one that nobody wrote and nobody checked.
@@ -16,13 +20,18 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from .conflicts import statements
 from .figures import missing
 from .retrieval import Hit
 from .screen import gives_orders, visible
+from .vocabulary import Vocabulary
 from .words import terms
 
 MAX_SENTENCES = 8
 MAX_LENGTH = 600
+SUPPORT = 0.5  # share of a sentence's words that its passages must contain
+SAME_POINT = 0.6  # share of a sentence's words from which a statement counts as being about the same point
+_DENIES = re.compile(r"\b(?:not|no|never|cannot|without|nobody|none|neither|nor|unable)\b|n['\u2019]t\b", re.I)
 _ADDRESS = re.compile(
     r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:|www\.|//)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:example|com|net|org|io|co|app|dev|info|biz|ai|me|ly)\b(?:/\S*)?",
     re.I,
@@ -57,7 +66,26 @@ def _source(hit: Hit) -> str:
     return f"{c.title}\n{c.heading}\nUpdated {c.updated}\n{c.text}"
 
 
-def problem(text: str, cites: list, hits: list[Hit]) -> str | None:
+def _about(text: str, vocabulary: Vocabulary) -> set[str]:
+    return {word for word in vocabulary.meaning(text) if not word[0].isdigit()}
+
+
+def _unsupported(text: str, source: str, passages: list[str], vocabulary: Vocabulary) -> str | None:
+    about = _about(text, vocabulary)
+    if not about:
+        return None
+    if len(about & _about(source, vocabulary)) / len(about) < SUPPORT:
+        return "says something its source does not"
+    near = [(len(about & _about(s, vocabulary)) / len(about), s) for p in passages for s in statements(p)]
+    best = max((share for share, _ in near), default=0)
+    same_point = [s for share, s in near if share >= max(SAME_POINT, best - 0.1)]
+    denies = bool(_DENIES.search(text))
+    if same_point and all(bool(_DENIES.search(s)) != denies for s in same_point):
+        return "says the opposite of its source"
+    return None
+
+
+def problem(text: str, cites: list, hits: list[Hit], vocabulary: Vocabulary) -> str | None:
     """Why this sentence may not be shown, or None."""
     if not cites:
         return "no source given"
@@ -75,11 +103,12 @@ def problem(text: str, cites: list, hits: list[Hit]) -> str | None:
     absent = missing(text, source)
     if absent:
         return f"figure not in the source: {', '.join(absent)}"
-    return None
+    return _unsupported(text, source, [hits[n - 1].chunk.text for n in cites], vocabulary)
 
 
-def check(raw: str, hits: list[Hit]) -> Checked:
+def check(raw: str, hits: list[Hit], vocabulary: Vocabulary | None = None) -> Checked:
     """Read a reply and keep what holds up. A reply that cannot be read is "broken", never an exception."""
+    vocabulary = vocabulary or Vocabulary()
     try:
         reply = json.loads(raw)
     except (ValueError, TypeError, RecursionError):
@@ -110,7 +139,7 @@ def check(raw: str, hits: list[Hit]) -> Checked:
         if not isinstance(text, str) or not text.strip():
             continue
         text = _clean(text)
-        why = problem(text, cites if isinstance(cites, list) else [], hits)
+        why = problem(text, cites if isinstance(cites, list) else [], hits, vocabulary)
         if why:
             out.withheld.append(Withheld(text, why))
             if not out.sentences:  # the opening sentence is the answer; what follows leans on it
@@ -129,7 +158,10 @@ def _clean(text: str) -> str:
 def quote(sentence: str, passage: str) -> str:
     """The part of the passage that shares the most with the sentence, to highlight next to the answer."""
     wanted = set(terms(sentence))
-    parts = [s for block in passage.split("\n") for s in re.split(r"(?<=[.!?])\s+(?=[A-Z])", block) if s.strip()]
+    parts: list[str] = []
+    for block in passage.split("\n"):
+        whole = all(": " in s for s in statements(block)) and len(statements(block)) > 1  # a table row is shown as a row
+        parts += [block] if whole else [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z])", block) if s.strip()]
 
     def fit(part: str) -> float:
         have = set(terms(part))
