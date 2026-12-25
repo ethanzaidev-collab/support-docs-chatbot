@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from supportbot.embedders import HashingEmbedder
 from supportbot.library import Library
 from supportbot.retrieval import Retriever, questions_in
 from supportbot.viewer import CUSTOMER
@@ -84,3 +85,13 @@ def test_the_current_article_comes_before_what_is_left_of_an_outdated_one(store)
     hits = retriever.search("How long do I have to ask for a refund?", CUSTOMER)
     assert [h.chunk.article for h in hits[:2]] == ["new", "old"]
     assert "14 days" not in hits[1].chunk.text
+
+
+def test_search_goes_on_when_the_embedding_service_does_not_answer(full_library):
+    class Down(HashingEmbedder):
+        def query(self, text):
+            raise ConnectionError("no answer")
+
+    question = "How long do I have to get a refund on a monthly plan?"
+    found = Retriever(full_library.store, Down(), VOCABULARY).search(question, CUSTOMER)
+    assert [h.chunk.id for h in found] == [h.chunk.id for h in Retriever(full_library.store, None, VOCABULARY).search(question, CUSTOMER)]

@@ -155,6 +155,18 @@ Everything that takes input was tried with hostile input, list by list rather th
 | Addresses for the website reader, which must not reach the network the server stands in | IPv6 addresses that stand for private IPv4 ones, such as `64:ff9b::7f00:1`, were let through. Redirects and names are checked again at every step |
 | Old conversations | They were deleted at start only, not while the server runs |
 
+A later review looked for what goes wrong around the bot instead of inside it, and tried each suspicion out before anything was changed:
+
+| Tried | Found |
+|---|---|
+| The database is restarted | On PostgreSQL every thread kept its dead connection, and the app answered with errors until it was restarted too |
+| 50 customers wait for the model at once | The health check waited with them. Questions now have threads of their own, 32 at a time |
+| The embedding service is down | Every question failed. The search now goes on with keywords |
+| A website that sends a byte now and then, or a compressed page nobody asked for | The reader never came back, and the second one arrived as an article full of garbage |
+| An article is edited, retired, brought back, and the app restarted | The edit was gone: the older file was read again |
+| The text is changed while a trial of it is running | The result of the old text appeared with a button that published the new one, untried |
+| 500 open questions | The list of content gaps took 20 seconds. It now takes between one and two |
+
 `pip-audit` reports one advisory without a fix, in Pillow, which comes with the search model's library. The app opens no pictures.
 
 ## What is sent to the model

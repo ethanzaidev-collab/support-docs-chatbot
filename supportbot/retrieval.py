@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from .conflicts import Conflict, find, without
@@ -15,6 +17,7 @@ from .viewer import Viewer
 from .vocabulary import Concept, Vocabulary
 from .words import BM25, terms
 
+log = logging.getLogger(__name__)
 MODES = ("keyword", "vector", "hybrid")
 POOL = 30  # how many candidates each kind of search contributes
 RRF = 60  # the usual constant of reciprocal rank fusion: it keeps one first place from deciding alone
@@ -95,9 +98,9 @@ class Retriever:
     def conflicts(self, viewer: Viewer) -> list[Conflict]:
         return self._index(viewer).conflicts
 
-    def weight(self, viewer: Viewer, term: str) -> float:
-        """How telling a word is in the articles this viewer sees: rare words weigh more."""
-        return self._index(viewer).bm25.idf(term)
+    def weights(self, viewer: Viewer) -> Callable[[str], float]:
+        """How telling each word is in the articles this viewer sees: rare words weigh more."""
+        return self._index(viewer).bm25.idf
 
     def _concepts(self, index: _Index, question: str) -> list[Concept]:
         words = [w if self.vocabulary.knows(w) else index.bm25.correct(w) for w in terms(question)]
@@ -132,7 +135,7 @@ class Retriever:
                     scores[n] += score
             keyword = {n: rank for rank, n in enumerate(sorted(scores, key=lambda n: (-scores[n], n))[:POOL], 1)}
         if mode != "keyword" and self.embedder and question.strip():
-            near = self.store.nearest(self.embedder.query(question), viewer, POOL)
+            near = self._near(question, viewer)
             # A chunk can be newer than this index if an article was saved a moment ago. Skip it, do not crash.
             vector = {index.by_id[i]: rank for rank, (i, _) in enumerate(near, 1) if i in index.by_id}
         fused = {n: sum(1 / (RRF + ranks[n]) for ranks in (keyword, vector) if n in ranks) for n in {*keyword, *vector}}
@@ -143,6 +146,15 @@ class Retriever:
         scored = {n: score + SIBLING * article[index.chunks[n].article] for n, score in scored.items()}
         best = sorted(scored, key=lambda n: (-scored[n], index.chunks[n].id))
         return [Hit(index.chunks[n], scored[n], keyword.get(n), vector.get(n)) for n in best]
+
+    def _near(self, question: str, viewer: Viewer) -> list[tuple[str, float]]:
+        """Nothing if the embedding service does not answer: the search then goes on with keywords."""
+        try:
+            vector = self.embedder.query(question)
+        except Exception as error:
+            log.warning("No vector for a question, searching by keywords only: %s", type(error).__name__)
+            return []
+        return self.store.nearest(vector, viewer, POOL)
 
     @staticmethod
     def _matches(index: _Index, concept: Concept) -> dict[int, tuple[float, float]]:

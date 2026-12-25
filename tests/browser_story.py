@@ -204,6 +204,17 @@ def staff(story: Story) -> None:
     page.locator(".told").wait_for()
     page.get_by_role("button", name="Run all tests").click()
     page.locator("#main > h1", has_text="All 2 tests pass").wait_for()
+    held: list = []
+    page.route("**/run", held.append)
+    page.get_by_role("button", name="Run all tests").click()
+    page.wait_for_function("document.querySelector('.actions .primary').textContent.startsWith('Running 1')")
+    open_page("Articles")
+    heading = page.locator("#main > h1").inner_text()
+    held[0].continue_()
+    page.wait_for_timeout(500)
+    check("who leaves the page stops the run, and keeps the heading", len(held) == 1 and page.locator("#main > h1").inner_text() == heading)
+    page.unroute("**/run")
+    open_page("Tests")
     story.shot(page, "tests")
     open_page("Content gaps")
     check("the unanswered question is a gap", "desktop app" in page.locator(".gaps").inner_text())
@@ -243,8 +254,19 @@ def staff(story: Story) -> None:
     text = page.locator(".editor-text")
     text.fill(text.input_value().replace("within 14 days", "within 21 days"))
     page.locator(".paper", has_text="within 21 days").wait_for()
+    held.clear()
+    page.route("**/trial", held.append)
     page.get_by_role("button", name="See what changes").click()
-    page.locator(".trial h2").wait_for()
+    page.locator(".actions", has_text="Asking the bot again").wait_for()
+    text.fill(text.input_value().replace("within 21 days", "within 99 days"))
+    held[0].continue_()
+    page.locator(".trial h2", has_text="The text has changed").wait_for()
+    check("a result for another text cannot be published", page.locator(".trial button").count() == 0)
+    page.unroute("**/trial")
+    text.fill(text.input_value().replace("within 99 days", "within 21 days"))
+    page.locator(".paper", has_text="within 21 days").wait_for()
+    page.get_by_role("button", name="See what changes").click()
+    page.locator(".trial h2", has_text="would break").wait_for()
     trial = page.locator(".trial").inner_text()
     check("a change that breaks a test says so before it is published", "1 test would break" in trial and "Does not say “14 days”" in trial)
     story.shot(page, "trial")
@@ -272,7 +294,15 @@ def staff(story: Story) -> None:
     check("a website is read, without what its readers cannot see", "Referral program" in found and "Hidden text left out" in found)
     page.locator(".import-row", has_text="New in Rosterwren").locator("input").uncheck()
     story.shot(page, "import")
+    page.route("**/articles/documents", lambda route: route.fulfill(status=503, json={"detail": "The database is away."}))
     page.get_by_role("button", name="Add 2 articles").click()
+    problem = page.locator(".found .problem").inner_text()
+    check(
+        f"if one article fails, it says which: {problem}",
+        "Documents for each employee" in problem and page.locator(".import-row").count() == 2,
+    )
+    page.unroute("**/articles/documents")
+    page.get_by_role("button", name="Add 1 article").click()
     page.locator(".told", has_text="Added 2 articles").wait_for()
     reply = customer_hears(story, "Do you have a referral program?")
     check("and the bot answers from it", "both of you get a credit" in reply and "$500" not in reply)
@@ -282,6 +312,16 @@ def staff(story: Story) -> None:
     page.locator(".import-row", has_text="Gift cards").wait_for()
     check("a Word file is read, a broken one is named", "1 page or file could not be read" in page.locator(".found").inner_text())
     check("what comes from a file is for staff until somebody says otherwise", page.locator("#import-who").input_value() == "internal")
+    open_page("Articles")
+    page.get_by_role("button", name="New article").click()
+    page.fill("#article-id", "loyalty-card")
+    header = '---\ntitle: "Loyalty card"\naudience: public\nupdated: 2026-12-01\n---\n\n'
+    for n in (1, 2):  # the second time it is no longer new, and still has the name that was typed
+        text.fill(f"{header}The loyalty card gives {n} free coffees.")
+        page.get_by_role("button", name="Publish without checking").click()
+        page.locator(".told", has_text=f"Published as version {n}").wait_for()
+    check("a new article keeps the name it was given", "2 free coffees" in customer_hears(story, "What does the loyalty card give?"))
+
     open_page("Answer quality")
     check("the measured results are shown", page.locator(".measured").count() == 2 and "NaN" not in page.locator("#main").inner_text())
     story.shot(page, "quality")
@@ -421,7 +461,8 @@ def main() -> None:
             customer(story)
             staff(story)
             markup_as_text(story)
-            story.errors = [e for e in story.errors if "status of 422" not in e]  # the browser's note on the two broken files
+            broken = ("status of 422", "status of 503")  # the browser's note on the broken files, and on the database that was away
+            story.errors = [e for e in story.errors if not any(b in e for b in broken)]
             check(f"no errors in the browser {story.errors or ''}", not story.errors)
         finally:
             process.terminate()

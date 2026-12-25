@@ -31,6 +31,7 @@ from .figures import figures
 from .files import Found, read_file
 from .gaps import Asked, group
 from .library import Library, stamp
+from .redact import redact
 from .retrieval import Retriever
 from .screen import visible
 from .settings import ROOT, Settings
@@ -40,6 +41,8 @@ from .viewer import ADMIN, CUSTOMER, Viewer
 log = logging.getLogger(__name__)
 RESULTS = ROOT / "eval" / "results.json"
 MAX_SOURCE = 200_000
+CHANGED_MEANWHILE = "Someone else changed this article in the meantime. Open it again to see their version."
+NAME_TAKEN = "There is already an article with this short name. Choose another one, or open that article to change it."
 
 
 class ArticleText(BaseModel):
@@ -174,6 +177,22 @@ def desk_routes(
         return who
 
     reading = threading.Lock()
+    known_vectors: dict[str, np.ndarray] = {}  # of the open questions, which are looked at again each time a page needs their number
+
+    def vectors_of(texts: list[str]) -> np.ndarray | None:
+        nonlocal known_vectors
+        if not texts or not library.embedder:
+            return None
+        known = known_vectors
+        new = [t for t in dict.fromkeys(texts) if t not in known]
+        try:
+            known = {t: known[t] for t in texts if t in known} | dict(zip(new, library.embedder.queries(new) if new else [], strict=True))
+        except Exception as error:  # the questions are then grouped by their words
+            log.warning("No vectors for the open questions: %s", type(error).__name__)
+            return None
+        known_vectors = known
+        return np.stack([known[t] for t in texts])
+
     Staff, Manager = Annotated[Viewer, Depends(staff)], Annotated[Viewer, Depends(manager)]
 
     def saved(article: Article) -> dict:
@@ -235,11 +254,8 @@ def desk_routes(
     @routes.get("/gaps")
     def gaps(who: Manager) -> list[dict]:
         asked = [Asked(*row) for row in store.unanswered(who)]
-        vectors = None
-        if asked and library.embedder:
-            vectors = np.stack([library.embedder.query(a.text) for a in asked])
         out = []
-        for gap in group(asked, retriever.vocabulary, lambda w: retriever.weight(CUSTOMER, w), vectors):
+        for gap in group(asked, retriever.vocabulary, retriever.weights(CUSTOMER), vectors_of([a.text for a in asked])):
             near = retriever.search(gap.topic, ADMIN, 1)
             closest = (
                 {"article": near[0].chunk.article, "title": near[0].chunk.title, "internal": near[0].chunk.audience == "internal"}
@@ -288,7 +304,7 @@ def desk_routes(
         """What this text would change, before anybody sees it. Nothing is saved."""
         before = store.article(article_id, who)
         if body.version != (before.version if before else 0) or (body.source is None and before is None):
-            raise HTTPException(409, "Someone else changed this article in the meantime. Open it again to see their version.")
+            raise HTTPException(409, NAME_TAKEN if before and not body.version else CHANGED_MEANWHILE)
         article = None
         if body.source is not None:
             source = stamp(body.source, body.format, before.source if before else None)
@@ -322,7 +338,7 @@ def desk_routes(
     @routes.post("/checks")
     def add_check(body: NewCheck, who: Manager) -> list[dict]:
         made = datetime.now(UTC).isoformat(timespec="microseconds")  # the list is in this order, also for two in one second
-        question = " ".join(visible(body.question).split())
+        question, _ = redact(" ".join(visible(body.question).split()))  # as it is for a customer's question
         store.add_check({"id": f"c-{secrets.token_hex(4)}", **body.model_dump(), "question": question}, made)
         return store.checks(who)
 
@@ -352,7 +368,7 @@ def desk_routes(
         try:
             return saved(library.edit(article_id, source, body.format, body.version))
         except Outdated:
-            raise HTTPException(409, "Someone else changed this article in the meantime. Open it again to see their version.") from None
+            raise HTTPException(409, NAME_TAKEN if before and not body.version else CHANGED_MEANWHILE) from None
 
     @routes.delete("/articles/{article_id}")
     def retire(article_id: str, who: Manager) -> dict:
@@ -380,13 +396,14 @@ def desk_routes(
         """Read the help pages of a website. Nothing is saved: the page shows what was found, and a person chooses."""
         if not reading.acquire(blocking=False):
             raise HTTPException(409, "A website is being read already. Wait until that is done.")
+        address = body.url.strip()
         try:
-            seen = visit(body.url.strip(), partial(fetch, private=settings.read_private_sites))
+            seen = visit(address, partial(fetch, private=settings.read_private_sites))
         except ArticleError as error:
             raise HTTPException(422, str(error)) from None
         finally:
             reading.release()
-        out, start = [], body.url if "://" in body.url else f"https://{body.url}"
+        out, start = [], address if "://" in address else f"https://{address}"
         for url, found, day in seen.pages:
             folder = urlsplit(url).path.strip("/").split("/")[-2:-1]
             category = re.sub(r"[^a-z0-9]+", "-", (folder or ["general"])[0].lower()).strip("-") or "general"

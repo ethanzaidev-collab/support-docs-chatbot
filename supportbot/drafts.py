@@ -161,6 +161,12 @@ class Trials:
             spend()
 
         def both(q: _Question) -> dict:
+            try:
+                return compared(q)
+            finally:
+                store.close()  # the connection of this thread, which ends with the trial
+
+        def compared(q: _Question) -> dict:
             before, after = now.rehearse(q.text, q.viewer)[0], then.rehearse(q.text, q.viewer)[0]
             wrong = (judge(q.check, before), judge(q.check, after)) if q.check else ([], [])
             return {

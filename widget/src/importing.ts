@@ -72,6 +72,7 @@ export function importPage(): void {
   const show = (articles: Candidate[], skipped: Record<string, string>, stopped: string): void => {
     const fresh = articles.filter((a) => a.state !== "same"), same = articles.length - fresh.length;
     const picked = new Map(fresh.map((a) => [a, true]));
+    let added = 0;
     const who = choice(WHO, fresh[0]?.audience);
     const list = el("div", "rows");
     const add = button("", "primary", () => void attempt(ends, save));
@@ -81,6 +82,7 @@ export function importPage(): void {
       add.textContent = `Add ${count(n, "article")}`;
       add.disabled = !n;
     };
+    const rows = new Map<Candidate, HTMLElement>();
     for (const article of fresh) {
       const box = el("input");
       box.type = "checkbox";
@@ -88,17 +90,27 @@ export function importPage(): void {
       box.addEventListener("change", () => { picked.set(article, box.checked); label(); });
       const facts = [article.state === "changed" ? "Replaces the article of this name" : "New", count(article.sections, "section"), count(article.words, "word")];
       const row = el("label", "row import-row", box, el("span", "", el("span", "row-title doc-title", article.title), el("span", "note", `${facts.join(", ")}. ${article.place}`)));
+      rows.set(article, row);
       for (const flag of article.flags) row.lastElementChild?.append(el("span", "notice", flag));
       list.append(row);
     }
     const save = async (): Promise<void> => {
       const chosen = fresh.filter((a) => picked.get(a));
-      add.disabled = true;
-      for (const [n, a] of chosen.entries()) {
-        add.textContent = `Adding ${n + 1} of ${chosen.length}`;
-        await call("PUT", `/api/desk/articles/${a.id}`, { source: a.source.replace(/^audience: .*$/m, `audience: ${who.value}`), format: "md", version: a.version });
+      add.disabled = who.disabled = true;
+      try {
+        for (const [n, a] of chosen.entries()) {
+          add.textContent = `Adding ${n + 1} of ${chosen.length}`;
+          await call("PUT", `/api/desk/articles/${a.id}`, { source: a.source.replace(/^audience: .*$/m, `audience: ${who.value}`), format: "md", version: a.version })
+            .catch((error: Problem) => { throw new Problem(`${a.title}: ${error.message}${added ? ` The ${count(added, "article")} before it went in.` : ""}`, error.status); });
+          added += 1;
+          picked.delete(a); // if one of the next ones fails, this one is not sent again
+          rows.get(a)?.remove();
+        }
+      } finally {
+        who.disabled = false;
+        label();
       }
-      found.replaceChildren(told(`Added ${count(chosen.length, "article")}. The next answer can use ${chosen.length === 1 ? "it" : "them"}.`),
+      found.replaceChildren(told(`Added ${count(added, "article")}. The next answer can use ${added === 1 ? "it" : "them"}.`),
         el("div", "actions", button("See all articles", "option", () => desk.go("articles")), button("Look for contradictions", "quiet", () => desk.go("conflicts"))));
       desk.counts();
     };

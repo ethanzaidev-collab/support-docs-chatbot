@@ -230,6 +230,11 @@ def test_checks_are_kept_run_and_removed(client):
     assert client.post(f"/api/desk/checks/{made['id']}/run", headers=HEAD).status_code == 404
 
 
+def test_a_check_holds_no_personal_data(client):
+    [check] = add(client, question="I am dana@shop.example, how long do refunds take?")
+    assert check["question"] == "I am [email address removed], how long do refunds take?"  # as a customer's question would be searched
+
+
 def test_checks_stay_in_the_order_they_were_added(client):
     for n in range(12):  # all within a second
         add(client, question=f"question {n}")

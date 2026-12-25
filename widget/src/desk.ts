@@ -217,7 +217,7 @@ function drawConflicts(conflicts: Conflict[], note?: HTMLElement): void {
     actions.append(
       button("Correct the older article", "option", () => void attempt(actions, async () => {
         const opened = await call<Opened>("GET", `/api/desk/articles/${older.article}`);
-        const fixed = opened.source.replace(older.text, older.text.replace(older.says, newer.says));
+        const fixed = opened.source.replace(older.text, () => older.text.replace(older.says, () => newer.says));
         editor(opened, fixed === opened.source ? undefined : fixed);
       })),
       button("Retire the older article", "option", () => {
@@ -263,7 +263,7 @@ async function articlesPage(open?: string): Promise<void> {
   search.type = "search";
   search.placeholder = "Search titles";
   search.setAttribute("aria-label", "Search titles");
-  const sort = el("select", "", ...[["title", "By title"], ["cited", "Most used in answers"], ["updated", "Oldest first"], ["flags", "With text left out"]].map(([value, label]) => {
+  const sort = el("select", "", ...[["title", "By title"], ["cited", "Most used in answers"], ["updated", "Oldest first"], ["flags", "With something to look at"]].map(([value, label]) => {
     const option = el("option", "", label ?? "");
     option.value = value ?? "";
     return option;
@@ -279,7 +279,9 @@ async function articlesPage(open?: string): Promise<void> {
     body.replaceChildren(...shown.map((r) => {
       const title = el("td", "", button(r.title, "link doc-title", () => void go("articles", r.id)));
       if (r.audience === "internal") title.append(" ", internalStamp());
-      if (r.flags.length) title.append(el("p", "note", count(r.flags.length, "passage", "passages") + " left out as unsafe"));
+      const kept = r.flags.filter((f) => f.startsWith("Worth a look")).length, out = r.flags.length - kept;
+      const flagged = [out ? `${count(out, "passage")} left out` : "", kept ? `${count(kept, "passage")} worth a look` : ""].filter(Boolean);
+      if (flagged.length) title.append(el("p", "note", flagged.join(", ")));
       return el("tr", "", title, el("td", "", r.category), el("td", "date", day(r.updated)), el("td", "number", r.cited.toLocaleString("en-US")));
     }));
     if (!shown.length) body.append(el("tr", "", el("td", "", "No article fits.")));

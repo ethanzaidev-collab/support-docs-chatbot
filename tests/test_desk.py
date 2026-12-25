@@ -10,6 +10,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 import supportbot.desk as desk
+from supportbot.embedders import HashingEmbedder
 from supportbot.library import Library, stamp
 from supportbot.web import create_app
 
@@ -192,6 +193,33 @@ def test_conversations_gaps_and_counts(client):
     assert [(g["times"], g["conversations"]) for g in gaps] == [(2, 2), (1, 1)] and "gift" in gaps[0]["topic"]
     cited = {a["id"]: a["cited"] for a in client.get("/api/desk/articles", headers=ADMIN).json()}
     assert cited == {"refunds": 1, "old-refunds": 0, "notes": 0}
+
+
+def test_open_questions_are_turned_into_vectors_once(store, make_assistant, settings):
+    """The page that shows how many gaps there are is opened all day long."""
+
+    class Counting(HashingEmbedder):
+        seen: list[str] = []
+
+        def queries(self, texts):
+            self.seen += texts
+            return super().queries(texts)
+
+    library = Library(store, Counting())
+    client = TestClient(create_app(make_assistant(library), library, settings))
+    for question in ("Do you sell gift cards?", "Can I buy a gift card?", "Do you sell gift cards?"):
+        ask(client, question)
+    first = client.get("/api/desk/gaps", headers=ADMIN).json()
+    ask(client, "Where is my parcel?")
+    assert first and client.get("/api/desk/gaps", headers=ADMIN).json() != first
+    assert Counting.seen == ["Do you sell gift cards?", "Can I buy a gift card?", "Where is my parcel?"]
+
+
+def test_a_new_article_with_a_name_that_is_taken(client):
+    body = {"source": article("Refunds", "Another one."), "version": 0}
+    for method, path in (("PUT", ""), ("POST", "/trial")):
+        refused = client.request(method, f"/api/desk/articles/refunds{path}", json=body, headers=ADMIN)
+        assert refused.status_code == 409 and "already an article with this short name" in refused.json()["detail"]
 
 
 def test_tickets(client):

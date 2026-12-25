@@ -11,6 +11,7 @@ a PDF come out as lines of text. Pages that are pictures hold no text at all.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import re
 import statistics
@@ -19,6 +20,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import PurePath
 from xml.etree import ElementTree
+from xml.parsers import expat
 
 from .documents import ArticleError, Block, parse
 from .screen import visible
@@ -102,8 +104,7 @@ def _docx(data: bytes) -> Found:
             if name not in archive.namelist():
                 return None
             raw = archive.read(name)
-            if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:  # Word writes neither; both are ways to blow up a reader
-                raise ArticleError("This file holds definitions that a Word file never has")
+            _refuse_definitions(raw)
             return ElementTree.fromstring(raw)
 
         document, styles, numbering = tree("word/document.xml"), tree("word/styles.xml"), tree("word/numbering.xml")
@@ -119,6 +120,29 @@ def _docx(data: bytes) -> Found:
     if not title and properties is not None:
         title = next((e.text or "" for e in properties if e.tag.endswith("}title")), "")
     return Found(title, reader.sections, _hidden(reader.hidden))
+
+
+class _Begun(Exception):
+    pass
+
+
+def _refuse_definitions(raw: bytes) -> None:
+    """Word never writes a DOCTYPE, and one can hold names that stand for files or for gigabytes of text.
+
+    The parser itself is asked, because the same letters look different in UTF-16. A DOCTYPE can only stand
+    before the first element, so reading stops there.
+    """
+
+    def definition(*_) -> None:
+        raise ArticleError("This file holds definitions that a Word file never has")
+
+    def element(*_) -> None:
+        raise _Begun
+
+    parser = expat.ParserCreate()
+    parser.StartDoctypeDeclHandler, parser.StartElementHandler = definition, element
+    with contextlib.suppress(_Begun):
+        parser.Parse(raw, True)
 
 
 def _value(element: ElementTree.Element, *path: str) -> str | None:

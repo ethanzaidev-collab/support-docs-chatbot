@@ -23,6 +23,9 @@ class Embedder(Protocol):
 
     def query(self, text: str) -> np.ndarray: ...
 
+    def queries(self, texts: Sequence[str]) -> np.ndarray:
+        """Many at once, which is a lot faster than one by one."""
+
 
 def _unit(rows: np.ndarray) -> np.ndarray:
     rows = np.asarray(rows, dtype=np.float32)
@@ -50,6 +53,9 @@ class HashingEmbedder:
     def query(self, text: str) -> np.ndarray:
         return self.passages([text])[0]
 
+    def queries(self, texts: Sequence[str]) -> np.ndarray:
+        return self.passages(texts)
+
 
 class LocalEmbedder:
     """A small open model that runs on the CPU. The first use downloads it (67 MB) from Hugging Face."""
@@ -65,7 +71,10 @@ class LocalEmbedder:
         return _unit(np.stack(list(self._model.passage_embed(list(texts)))))
 
     def query(self, text: str) -> np.ndarray:
-        return _unit(np.stack(list(self._model.query_embed(text))))[0]
+        return self.queries([text])[0]
+
+    def queries(self, texts: Sequence[str]) -> np.ndarray:
+        return _unit(np.stack(list(self._model.query_embed(list(texts)))))
 
 
 class OpenAIEmbedder:
@@ -85,6 +94,9 @@ class OpenAIEmbedder:
 
     def query(self, text: str) -> np.ndarray:
         return self.passages([text])[0]
+
+    def queries(self, texts: Sequence[str]) -> np.ndarray:
+        return self.passages(texts)
 
 
 def make_embedder(kind: str, folder: Path, openai_model: str) -> Embedder | None:

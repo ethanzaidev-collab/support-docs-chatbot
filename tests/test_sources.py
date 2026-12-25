@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import contextlib
+import gzip
 import io
 import random
 import threading
 import zipfile
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import zlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -174,6 +176,17 @@ def test_damaged_files_never_raise_anything_else():
                 hurt[pick.randrange(8, len(hurt))] = pick.randrange(256)
             with contextlib.suppress(ArticleError):
                 read_file(name, bytes(hurt[: pick.randrange(100, len(hurt))] if pick.random() < 0.3 else hurt))
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_no_definitions_in_a_word_file(encoding):
+    """In UTF-16 the letters of DOCTYPE have zeros between them, and a search for them finds nothing."""
+    text = f'<?xml version="1.0" encoding="{encoding}"?><!DOCTYPE d [<!ENTITY a "boom">]><w:document {W}><w:body><w:p>{run("&a;")}</w:p></w:body></w:document>'
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr("word/document.xml", text.encode(encoding))
+    with pytest.raises(ArticleError, match="definitions"):
+        read_file("a.docx", out.getvalue())
 
 
 def pdf_of(*drawings: str, form: str = "", password: str | None = None) -> bytes:
@@ -373,6 +386,18 @@ def server():
             made.asked.append((self.path, self.headers["Host"], self.headers["User-Agent"]))
             body = b"x" * 3_000_000 if self.path == "/large" else b"<title>Hi</title><p>Hello.</p>"
             self.send_response(200)
+            how = self.path.partition("?packed=")[2]
+            if how:
+                self.send_header("Content-Encoding", how)
+                body = {"gzip": gzip.compress(body), "deflate": zlib.compress(body), "x-gzip": gzip.compress(b"x" * 9_000_000)}.get(
+                    how, body
+                )
+            if self.path == "/slow":
+                self.end_headers()
+                with contextlib.suppress(OSError):
+                    while not made.stop.wait(0.05):
+                        self.wfile.write(b"x")
+                return
             self.send_header("Content-Type", "text/html")
             self.send_header("Last-Modified", "Wed, 04 Mar 2026 10:00:00 GMT")
             self.end_headers()
@@ -381,10 +406,11 @@ def server():
         def log_message(self, *args) -> None:
             pass
 
-    made = HTTPServer(("127.0.0.1", 0), Handler)
-    made.asked, made.url = [], f"http://127.0.0.1:{made.server_port}"
+    made = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    made.asked, made.url, made.stop = [], f"http://127.0.0.1:{made.server_port}", threading.Event()
     threading.Thread(target=made.serve_forever, daemon=True).start()
     yield made
+    made.stop.set()
     made.shutdown()
     made.server_close()
 
@@ -398,6 +424,21 @@ def test_a_real_request(server):
         fetch(f"{server.url}/large", private=True)
     with pytest.raises(ArticleError):
         fetch(server.url)  # not without the setting
+
+
+def test_a_page_that_never_ends_is_left(server, monkeypatch):
+    """A byte now and then keeps every single wait short. The reader used to stay there for good."""
+    monkeypatch.setattr(crawl, "MAX_WAIT", 0.5)
+    with pytest.raises(ArticleError, match="took longer than"):
+        fetch(f"{server.url}/slow", private=True)
+
+
+def test_compressed_pages(server):
+    for how in ("gzip", "deflate"):  # nobody asked for that, but some servers do it anyway
+        assert b"Hello" in fetch(f"{server.url}/?packed={how}", private=True).body
+    for how, why in (("x-gzip", "larger"), ("br", "compressed in a way")):
+        with pytest.raises(ArticleError, match=why):
+            fetch(f"{server.url}/?packed={how}", private=True)
 
 
 def test_names_for_pages_are_stable_and_readable():

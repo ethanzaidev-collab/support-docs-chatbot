@@ -111,11 +111,12 @@ function draw(checks: Check[], names: [string, string][], note?: HTMLElement): v
     try {
       let n = 0;
       for (const check of [...checks]) {
+        if (!tools.isConnected) return; // somebody went to another page: each test costs an answer
         all.textContent = `Running ${++n} of ${checks.length}`;
         await run(check);
       }
       const head = document.querySelector("#main > h1");
-      if (head) head.textContent = title();
+      if (head && tools.isConnected) head.textContent = title();
     } finally {
       all.disabled = false;
       all.textContent = "Run all tests";

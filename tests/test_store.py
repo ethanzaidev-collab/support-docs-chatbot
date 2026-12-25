@@ -212,3 +212,43 @@ def test_people_who_save_one_article_at_once_get_an_answer_each(store):
     assert len(versions) == len(set(versions)) and store.article("a", ADMIN).version == max(versions) == len(versions) + 1
     texts = {c.text for c in store.chunks(ADMIN)}
     assert len(texts) == 2 and len({t.split()[-1] for t in texts}) == 1  # both passages come from the same save
+
+
+def test_an_edited_article_that_was_retired_and_brought_back_keeps_its_edit(store, folder):
+    """The folder is read at every start. Its older text must not come back that way."""
+    library = Library(store, None)
+    library.import_folder(folder)
+    library.edit("refunds", page("Refunds", "You have 21 days."), "md", 1)
+    store.remove("refunds", retire=True)
+    assert library.import_folder(folder).added == []
+    library.edit("refunds", store.versions("refunds", ADMIN)[0]["source"], "md", 0)
+    assert library.import_folder(folder).unchanged == 3 and "21 days" in store.article("refunds", ADMIN).source
+
+
+def test_a_retired_text_from_before_the_history_can_be_brought_back(store, folder):
+    Library(store, None).import_folder(folder)
+    with store._transaction(write=True) as run:
+        run("DELETE FROM versions")
+    store.remove("refunds", retire=True)
+    [kept] = store.versions("refunds", ADMIN)
+    assert kept["version"] == 1 and "14 days" in kept["source"]
+
+
+def test_a_lost_connection_is_replaced(store):
+    if not isinstance(store, PostgresStore):
+        pytest.skip("only a server can go away")
+    import psycopg
+
+    def cut() -> None:
+        number = store._connection().info.backend_pid
+        with psycopg.connect(store.dsn, autocommit=True) as other:
+            other.execute("SELECT pg_terminate_backend(%s)", (number,))
+
+    store.revision()
+    cut()
+    with pytest.raises(psycopg.OperationalError):  # it was used a moment ago, so nobody looked first
+        store.revision()
+    assert store.revision() == 0
+    cut()
+    store._local.used -= 60  # after a quiet minute it is looked at before it is used
+    assert store.revision() == 0

@@ -102,6 +102,7 @@ export async function retire(id: string, title: string, back: () => void): Promi
 /** `proposed` is a text to start from instead of the saved one. It is tried out at once. */
 export function editor(opened: Opened, proposed?: string): void {
   const isNew = opened.version === 0;
+  let id = opened.id;
   let version = opened.version;
   let before = opened.source;
   let format = opened.format;
@@ -117,7 +118,7 @@ export function editor(opened: Opened, proposed?: string): void {
   const notes = el("div", "editor-notes");
   const below = el("section", "trial");
   below.hidden = true;
-  const url = (): string => `/api/desk/articles/${encodeURIComponent(isNew && version === 0 ? name.value.trim() : opened.id)}`;
+  const url = (): string => `/api/desk/articles/${encodeURIComponent(version === 0 ? name.value.trim() : id)}`;
   const body = (): object => ({ source: source.value, format, version });
   const show = (article: Article, flags: string[]): void => {
     paper.replaceChildren(articlePage(article));
@@ -141,11 +142,13 @@ export function editor(opened: Opened, proposed?: string): void {
     timer = window.setTimeout(() => void preview(), 400);
   };
   source.addEventListener("input", changed);
+  name.addEventListener("input", changed);
 
   const publish = async (): Promise<void> => {
     window.clearTimeout(timer);
     round += 1;
     const done = await call<Saved>("PUT", url(), body());
+    id = done.article.id;
     version = done.article.version;
     before = (await call<Opened>("GET", `/api/desk/articles/${done.article.id}`)).source;
     source.value = before;
@@ -176,8 +179,13 @@ export function editor(opened: Opened, proposed?: string): void {
     const pressed = without ? out : compare, label = pressed.textContent;
     pressed.disabled = true;
     pressed.textContent = "Asking the bot again";
+    const [tried, at] = [source.value, url()];
     try {
-      const trial = await call<Trial>("POST", `${url()}/trial`, without ? { source: null, version } : body());
+      const trial = await call<Trial>("POST", `${at}/trial`, without ? { source: null, version } : body());
+      if (source.value !== tried || url() !== at) { // the button below the result would publish something that was never tried
+        open(el("h2", "", "The text has changed in the meantime"), el("p", "intro", "What was tried is not what stands here now. Select “See what changes” again when you are done."));
+        return;
+      }
       const { headline, breaks, parts } = trialResult(trial, opened.id);
       const doing = `${without ? "Retire it" : "Publish"}${breaks ? " anyway" : ""}`;
       const go = button(doing, breaks ? "option" : "primary", () => void attempt(ends, without ? takeOut : publish));

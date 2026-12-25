@@ -259,7 +259,7 @@ def test_unanswered_questions_are_grouped_by_subject(full_library):
         "Do you have a referral program?",
     ]  # fmt: skip
     asked = [Asked(q, f"c{n}", f"2026-01-0{n + 1}") for n, q in enumerate(questions)]
-    groups = group(asked, VOCABULARY, lambda w: weigh.weight(CUSTOMER, w))
+    groups = group(asked, VOCABULARY, weigh.weights(CUSTOMER))
     assert sorted(g.times for g in groups) == [1, 2, 2, 3]
     assert groups[0].times == 3 and all("desktop" in q for q in groups[0].questions) and groups[0].last == "2026-01-03"
     assert group([], VOCABULARY, lambda w: 1) == []

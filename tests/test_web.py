@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 
+from supportbot.offline import OfflineLLM
 from supportbot.settings import ROOT, Settings, from_env
-from supportbot.web import create_app
+from supportbot.web import AT_ONCE, create_app
+
+from .conftest import VOCABULARY
 
 
 @pytest.fixture
@@ -118,6 +122,60 @@ def test_every_setting_is_in_the_example_file():
     documented = set(re.findall(r"^#? ?([A-Z_]+)=", (ROOT / ".env.example").read_text(), re.M))
     code = "".join((ROOT / "supportbot" / f).read_text() for f in ("settings.py", "llm.py"))
     assert set(re.findall(r'(?:text\(|env\.get\(|environ\.get\()"([A-Z_]+)"', code)) <= documented
+
+
+def test_waiting_questions_do_not_hold_up_everything_else(make_assistant, full_library, settings):
+    """Forty customers who wait for the model used to occupy every thread, and the health check had to wait as well."""
+    import socket
+    import threading
+    import time
+    import urllib.request
+
+    import uvicorn
+
+    answer_now, asked = threading.Event(), []
+
+    class Slow(OfflineLLM):
+        def complete(self, *request) -> str:
+            asked.append(1)
+            answer_now.wait(20)
+            return super().complete(*request)
+
+    app = create_app(make_assistant(full_library, Slow(VOCABULARY)), full_library, settings)
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="error"))
+    running = threading.Thread(target=server.run, daemon=True)
+    running.start()
+    kinds = []
+
+    def question(path: str) -> None:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}{path}", b'{"message": "How long is the trial?"}', {"Content-Type": "application/json"}
+        )
+        last = urllib.request.urlopen(request, timeout=30).read().decode().splitlines()[-1]
+        kinds.append(json.loads(last)["reply"]["kind"])
+
+    try:
+        while not server.started:
+            time.sleep(0.02)
+        waiting = [threading.Thread(target=question, args=("/api/chat" if n % 2 else "/api/chat/stream",)) for n in range(50)]
+        for thread in waiting:
+            thread.start()
+        while len(asked) < AT_ONCE:
+            time.sleep(0.02)
+        started = time.monotonic()
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=5).read()
+        assert time.monotonic() - started < 2
+        answer_now.set()
+        for thread in waiting:
+            thread.join(30)
+        assert len(kinds) == 50 and "error" not in kinds
+    finally:
+        answer_now.set()
+        server.should_exit = True
+        running.join(10)
 
 
 def test_the_demo_website_follows_the_port_of_the_app():

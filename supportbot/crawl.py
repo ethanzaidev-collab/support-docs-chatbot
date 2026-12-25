@@ -10,12 +10,15 @@ address behind it has to be a public one, and the connection goes to exactly tha
 
 from __future__ import annotations
 
+import contextlib
 import http.client
 import ipaddress
 import re
 import socket
 import ssl
+import threading
 import time
+import zlib
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +38,7 @@ MAX_PAGE = 2_000_000
 MAX_SECONDS = 60
 AT_ONCE = 6
 TIMEOUT = 10.0
+MAX_WAIT = 20.0  # for one page
 
 
 class Refused(ArticleError):
@@ -86,29 +90,69 @@ def fetch(url: str, private: bool = False) -> Page:
         raise Refused("This is not a web address") from None
     if port not in (80, 443) and not private:
         raise Refused("Only websites on the usual ports can be read")
-    host = parts.hostname
-    problem: Exception | None = None
-    for address in _addresses(host, port, private)[:3]:
-        connection = http.client.HTTPConnection(host, port, timeout=TIMEOUT)
+    problem = ""
+    for address in _addresses(parts.hostname, port, private)[:3]:
         try:
-            connection.sock = socket.create_connection((address, port), TIMEOUT)
-            if parts.scheme == "https":
-                connection.sock = ssl.create_default_context().wrap_socket(connection.sock, server_hostname=host)
-            name = f"[{host}]" if ":" in host else host
-            headers = {"Host": name if port in (80, 443) else f"{name}:{port}", "User-Agent": AGENT_NAME, "Accept": "text/html,*/*;q=0.5",
-                       "Accept-Encoding": "identity"}  # fmt: skip
-            connection.request("GET", urlunsplit(("", "", _path(parts.path) or "/", _path(parts.query), "")), headers=headers)
-            answer = connection.getresponse()
-            body = b"" if 300 <= answer.status < 400 else answer.read(MAX_PAGE + 1)
-            if len(body) > MAX_PAGE:
-                raise Refused(f"{url} is larger than {MAX_PAGE // 1_000_000} MB")
-            return Page(url, answer.status, (answer.getheader("Content-Type") or "").lower(), body, _date(answer.getheader("Last-Modified")),
-                        answer.getheader("Location") or "")  # fmt: skip
+            return _get(url, address, port)
         except (OSError, http.client.HTTPException) as error:
-            problem = error
-        finally:
-            connection.close()
-    raise Refused(f"{host} could not be read ({type(problem).__name__})")
+            problem = type(error).__name__
+    raise Refused(f"{parts.hostname} could not be read ({problem})")
+
+
+def _get(url: str, address: str, port: int) -> Page:
+    """The request itself, to an address that was looked at before."""
+    parts = urlsplit(url)
+    host, late = parts.hostname or "", threading.Event()
+    sock = socket.create_connection((address, port), TIMEOUT)
+
+    def stop() -> None:
+        late.set()
+        with contextlib.suppress(OSError):
+            sock.shutdown(socket.SHUT_RDWR)
+
+    # TIMEOUT is for each piece. A server that sends a byte now and then would never exceed it.
+    timer = threading.Timer(MAX_WAIT, stop)
+    timer.daemon = True
+    timer.start()
+    connection = http.client.HTTPConnection(host, port, timeout=TIMEOUT)
+    try:
+        if parts.scheme == "https":
+            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host, do_handshake_on_connect=False)
+            sock.do_handshake()
+        connection.sock = sock
+        name = f"[{host}]" if ":" in host else host
+        headers = {"Host": name if port in (80, 443) else f"{name}:{port}", "User-Agent": AGENT_NAME, "Accept": "text/html,*/*;q=0.5",
+                   "Accept-Encoding": "identity"}  # fmt: skip
+        connection.request("GET", urlunsplit(("", "", _path(parts.path) or "/", _path(parts.query), "")), headers=headers)
+        answer = connection.getresponse()
+        body = b"" if 300 <= answer.status < 400 else _unpacked(answer.read(MAX_PAGE + 1), answer.getheader("Content-Encoding") or "")
+        if len(body) > MAX_PAGE:
+            raise Refused(f"{url} is larger than {MAX_PAGE // 1_000_000} MB")
+        if late.is_set():
+            raise TimeoutError
+        return Page(url, answer.status, (answer.getheader("Content-Type") or "").lower(), body, _date(answer.getheader("Last-Modified")),
+                    answer.getheader("Location") or "")  # fmt: skip
+    except (OSError, http.client.HTTPException, Refused):
+        if late.is_set():
+            raise Refused(f"{url} took longer than {MAX_WAIT:.0f} seconds") from None
+        raise
+    finally:
+        timer.cancel()
+        connection.close()
+        sock.close()
+
+
+def _unpacked(body: bytes, how: str) -> bytes:
+    """Some servers compress a page although they were asked not to."""
+    how = how.strip().lower()
+    if how in ("", "identity") or not body:
+        return body
+    if how not in ("gzip", "x-gzip", "deflate"):
+        raise Refused("The website sends its pages compressed in a way that can't be read here")
+    try:
+        return zlib.decompressobj(zlib.MAX_WBITS | 32).decompress(body, MAX_PAGE + 1)
+    except zlib.error:
+        raise Refused("The website sent a page that can't be unpacked") from None
 
 
 def _path(text: str) -> str:

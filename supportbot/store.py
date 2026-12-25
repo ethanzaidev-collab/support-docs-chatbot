@@ -14,6 +14,7 @@ import json
 import re
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
@@ -158,9 +159,17 @@ class Store:
 
     def _connection(self):
         con = getattr(self._local, "con", None)
+        if con is not None and not self._alive(con):
+            self.close()
+            con = None
         if con is None:
             con = self._local.con = self._connect()
+            self._local.used = time.monotonic()
         return con
+
+    def _alive(self, con) -> bool:
+        """Whether the connection this thread used last can be used again."""
+        return True
 
     @contextmanager
     def _transaction(self, write: bool = False) -> Iterator:
@@ -175,19 +184,23 @@ class Store:
             self._begin(con, write)
             yield run
         except BaseException:
-            con.rollback()
+            try:
+                con.rollback()
+            except Exception:  # the connection itself is gone: the next call opens a new one
+                self.close()
             raise
         else:
             con.commit()
+            self._local.used = time.monotonic()
 
     def _begin(self, con, write: bool) -> None:
         pass
 
     def close(self) -> None:
         con = getattr(self._local, "con", None)
+        self._local.con = None
         if con is not None:
             con.close()
-            self._local.con = None
 
     # --- knowledge base: writing ----------------------------------------------------------------------
 
@@ -230,19 +243,19 @@ class Store:
             )
             version = last + 1
             now = datetime.now(UTC).isoformat(timespec="seconds")
-            if known:  # a text from before there was a history
-                run(
-                    """INSERT INTO versions (article, version, title, format, source, saved)
-                       SELECT id, version, title, format, source, updated FROM articles WHERE id = ? ON CONFLICT (article, version) DO NOTHING""",
-                    (article.id,),
-                )
+            if known:
+                self._keep(run, article.id)
             run(
                 "INSERT INTO versions (article, version, title, format, source, saved) VALUES (?, ?, ?, ?, ?, ?)",
                 (article.id, version, article.title, article.format, article.source, now),
             )
             run("DELETE FROM versions WHERE article = ? AND version <= ?", (article.id, version - KEEP_VERSIONS))
+            # A retired article that comes back is still the one from that file. Else the next import would undo its edits.
+            came_from = (
+                known[0][1] if known else next((r[0] for r in run("SELECT origin_hash FROM retired WHERE id = ?", (article.id,))), "")
+            )
             run("DELETE FROM retired WHERE id = ?", (article.id,))
-            origin = origin_hash if origin_hash is not None else (known[0][1] if known else "")
+            origin = origin_hash if origin_hash is not None else came_from
             run("DELETE FROM chunks WHERE article = ?", (article.id,))
             run(
                 """INSERT INTO articles (id, title, category, audience, updated, version, format, source, origin_hash, flags, sections)
@@ -267,6 +280,8 @@ class Store:
         with self._transaction(write=True) as run:
             self._bump(run)
             known = run("SELECT origin_hash FROM articles WHERE id = ?", (article_id,))
+            if known:
+                self._keep(run, article_id)
             if known and retire:
                 run(
                     "INSERT INTO retired (id, origin_hash) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET origin_hash = excluded.origin_hash",
@@ -275,6 +290,15 @@ class Store:
             run("DELETE FROM chunks WHERE article = ?", (article_id,))
             run("DELETE FROM articles WHERE id = ?", (article_id,))
         return bool(known)
+
+    @staticmethod
+    def _keep(run, article_id: str) -> None:
+        """Put the current text into the history, if it is from before there was one."""
+        run(
+            """INSERT INTO versions (article, version, title, format, source, saved)
+               SELECT id, version, title, format, source, updated FROM articles WHERE id = ? ON CONFLICT (article, version) DO NOTHING""",
+            (article_id,),
+        )
 
     def versions(self, article_id: str, viewer: Viewer) -> list[dict]:
         """Every text an article has had, the latest first, with the source of each."""
@@ -641,6 +665,19 @@ class PostgresStore(Store):
 
         # "public" stays on the path because that is where the vector type usually lives.
         return psycopg.connect(self.dsn, options=f"-c search_path={self.schema},public")
+
+    def _alive(self, con) -> bool:
+        """Databases are restarted, and firewalls drop quiet connections. One that was idle is asked before it is used."""
+        if con.closed:
+            return False
+        if time.monotonic() - getattr(self._local, "used", 0.0) < 5:
+            return True
+        try:
+            con.execute("SELECT 1")
+            con.rollback()
+        except Exception:
+            return False
+        return True
 
     def _prepare(self, run) -> None:
         run("CREATE EXTENSION IF NOT EXISTS vector")

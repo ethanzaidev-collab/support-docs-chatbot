@@ -1,13 +1,14 @@
 """The HTTP API for customers, and the pages. What staff can do is in desk.py."""
 
 # No "from __future__ import annotations" here: FastAPI has to see the real types, and some are made inside a function.
+import asyncio
+import contextlib
 import hmac
 import json
 import logging
-import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
-from queue import SimpleQueue
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
@@ -15,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .assistant import MAX_QUESTION, Assistant, TooLong, UnknownConversation
+from .assistant import MAX_QUESTION, Assistant, Progress, TooLong, UnknownConversation
 from .desk import desk_routes
 from .documents import Article
 from .files import MAX_FILE
@@ -27,6 +28,7 @@ from .viewer import ADMIN, AGENT, CUSTOMER, Viewer
 
 log = logging.getLogger(__name__)
 STATIC = Path(__file__).resolve().parent / "static"
+AT_ONCE = 32  # questions that are worked on at the same time; more of them wait in line
 FILES = {
     "widget.js": "text/javascript",
     "chat.js": "text/javascript",
@@ -194,40 +196,52 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
             allow(one_caller, caller(request))
         spend()
 
+    # Questions wait for a model, some of them for a minute. In threads of their own they cannot take
+    # those that serve everything else.
+    workers = ThreadPoolExecutor(AT_ONCE, thread_name_prefix="question")
+
+    def answer(body: ChatRequest, who: Viewer, progress: Progress = lambda event: None) -> dict:
+        try:
+            conversation, reply = assistant.ask(body.message, who, body.conversation, progress)
+            return {"conversation": conversation, "reply": reply}
+        finally:
+            assistant.store.close()  # the connection of this thread
+
     @app.post("/api/chat")
-    def chat(body: ChatRequest, who: As, request: Request) -> dict:
+    async def chat(body: ChatRequest, who: As, request: Request) -> dict:
         may_ask(who, request)
         try:
-            conversation, reply = assistant.ask(body.message, who, body.conversation)
+            return await asyncio.get_running_loop().run_in_executor(workers, answer, body, who)
         except tuple(REFUSALS) as error:
             raise HTTPException(*REFUSALS[type(error)]) from None
-        return {"conversation": conversation, "reply": reply}
 
     @app.post("/api/chat/stream")
-    def chat_stream(body: ChatRequest, who: As, request: Request) -> Response:
+    async def chat_stream(body: ChatRequest, who: As, request: Request) -> Response:
         """The same, with a line of JSON for each step on the way. No sentence is sent before it has been checked."""
         may_ask(who, request)
-        events: SimpleQueue = SimpleQueue()
+        loop, events = asyncio.get_running_loop(), asyncio.Queue()
+
+        def tell(event: dict | None) -> None:
+            with contextlib.suppress(RuntimeError):  # the server was stopped in the meantime
+                loop.call_soon_threadsafe(events.put_nowait, event)
 
         def work() -> None:
             try:
-                conversation, reply = assistant.ask(body.message, who, body.conversation, events.put)
-                events.put({"conversation": conversation, "reply": reply})
+                tell(answer(body, who, tell))
             except tuple(REFUSALS) as error:
                 status, text = REFUSALS[type(error)]
-                events.put({"status": status, "detail": text})
+                tell({"status": status, "detail": text})
             except Exception:
                 log.exception("A question could not be answered")
-                events.put({"status": 500, "detail": "Something went wrong on our side. Try again in a minute."})
+                tell({"status": 500, "detail": "Something went wrong on our side. Try again in a minute."})
             finally:
-                assistant.store.close()  # the connection of this thread
-                events.put(None)
+                tell(None)
 
-        def lines():
-            while (event := events.get()) is not None:
+        async def lines():
+            while (event := await events.get()) is not None:
                 yield json.dumps(event) + "\n"
 
-        threading.Thread(target=work, daemon=True).start()
+        workers.submit(work)
         return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
 
     @app.post("/api/feedback")
