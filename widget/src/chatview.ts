@@ -53,6 +53,7 @@ export class ChatView {
       }
     });
     ui.input.addEventListener("input", () => this.resize());
+    ui.input.dir = "auto";
   }
 
   get paneOpen(): boolean {
@@ -101,7 +102,9 @@ export class ChatView {
     this.ui.log.querySelector(".welcome")?.remove();
     this.ui.log.querySelectorAll(".rating").forEach((n) => n.remove());
     this.ui.log.querySelectorAll(".options button").forEach((b) => ((b as HTMLButtonElement).disabled = true));
-    this.add(el("p", "mine", message));
+    const asked = el("p", "mine", message);
+    asked.dir = "auto"; // a question in Arabic or Hebrew reads from the right
+    this.add(asked);
     const waiting = this.add(el("p", "waiting", "Searching the help articles"));
     try {
       const result = await this.options.ask({ message, conversation: this.conversation }, (step) => { if (round === this.round) waiting.textContent = doing(step); });
