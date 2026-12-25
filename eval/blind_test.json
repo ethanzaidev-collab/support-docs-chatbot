@@ -1,0 +1,1843 @@
+{
+ "split": "test",
+ "cases": {
+  "t-direct-1": {
+   "hits": [
+    "billing-admins#add-a-billing-admin",
+    "billing-admins#what-a-billing-admin-can-do",
+    "two-factor#require-it-for-managers",
+    "deactivate-staff#effect-on-your-bill",
+    "deactivate-staff#deactivate",
+    "cancel-subscription#what-happens-next"
+   ],
+   "replies": {}
+  },
+  "t-direct-2": {
+   "hits": [
+    "shift-templates#save-a-template",
+    "shift-templates#use-a-template",
+    "calendar-not-updating#force-an-update",
+    "publish-schedule#take-back-a-published-week",
+    "cannot-clock-in#what-the-message-means",
+    "kiosk-mode#leave-kiosk-mode"
+   ],
+   "replies": {}
+  },
+  "t-direct-3": {
+   "hits": [
+    "chat-alerts#connect-it",
+    "chat-alerts#what-you-need",
+    "publish-schedule#take-back-a-published-week",
+    "notification-settings#channels",
+    "texting-your-team-2024#when-we-send-texts",
+    "publish-schedule#change-a-published-schedule"
+   ],
+   "replies": {}
+  },
+  "t-direct-4": {
+   "hits": [
+    "deactivate-staff#deactivate",
+    "deactivate-staff#bring-someone-back",
+    "deactivate-staff#effect-on-your-bill",
+    "extra-staff-charges#avoid-the-charge",
+    "plans-and-prices#who-counts-as-active-staff",
+    "shift-swaps#turn-swaps-off"
+   ],
+   "replies": {}
+  },
+  "t-direct-5": {
+   "hits": [
+    "verify-webhooks#the-signature",
+    "verify-webhooks#check-it",
+    "single-sign-on#what-changes-for-your-team",
+    "chat-alerts#connect-it",
+    "webhooks#set-up-a-webhook",
+    "webhooks#answer-in-time"
+   ],
+   "replies": {}
+  },
+  "t-direct-6": {
+   "hits": [
+    "backups-and-restore#restore-something-yourself",
+    "calendar-feed#keep-the-link-private",
+    "deactivate-staff#bring-someone-back",
+    "publish-schedule#take-back-a-published-week",
+    "data-retention#delete-sooner",
+    "kiosk-offline#do-not-reinstall"
+   ],
+   "replies": {}
+  },
+  "t-direct-7": {
+   "hits": [
+    "required-certificates#add-a-certificate",
+    "required-certificates#expiry-dates",
+    "import-staff-csv#prepare-the-file",
+    "open-shifts#who-can-take-it",
+    "first-schedule#add-shifts",
+    "tax-and-vat#tax-exempt-organizations"
+   ],
+   "replies": {}
+  },
+  "t-direct-8": {
+   "hits": [
+    "calendar-feed#how-often-it-updates",
+    "schedule-history#who-changed-what",
+    "calendar-feed#keep-the-link-private",
+    "what-managers-can-see#what-they-can-see",
+    "availability#what-managers-see",
+    "what-managers-can-see#your-location"
+   ],
+   "replies": {}
+  },
+  "t-direct-9": {
+   "hits": [
+    "language-and-time-format#language",
+    "language-and-time-format#12-hour-or-24-hour-clock",
+    "error-codes#list-of-codes",
+    "app-will-not-load#in-a-browser",
+    "app-will-not-load#try-these-first",
+    "api-versions#versions"
+   ],
+   "replies": {}
+  },
+  "t-direct-10": {
+   "hits": [
+    "support-hours#how-to-reach-us",
+    "supported-devices#phones-and-tablets",
+    "supported-devices#browsers",
+    "open-shifts#who-can-take-it",
+    "support-hours#hours",
+    "support-hours#how-fast-we-reply"
+   ],
+   "replies": {}
+  },
+  "t-direct-11": {
+   "hits": [
+    "kiosk-mode#leave-kiosk-mode",
+    "kiosk-offline#reconnect",
+    "kiosk-mode#set-up-a-kiosk",
+    "kiosk-offline#do-not-reinstall",
+    "kiosk-offline#keep-using-it",
+    "kiosk-mode#pins"
+   ],
+   "replies": {}
+  },
+  "t-direct-12": {
+   "hits": [
+    "data-retention#after-you-leave",
+    "closing-your-account-2024#before-you-close",
+    "export-your-data#create-an-export",
+    "export-your-data#what-is-in-it",
+    "export-timesheets#export",
+    "cancel-subscription#what-happens-next"
+   ],
+   "replies": {}
+  },
+  "t-direct-13": {
+   "hits": [
+    "double-booking#overlapping-shifts",
+    "double-booking#what-counts-as-a-conflict",
+    "overtime-alerts#people-at-several-locations",
+    "availability#what-managers-see",
+    "overtime-alerts#where-the-warning-appears",
+    "what-managers-can-see#your-location"
+   ],
+   "replies": {}
+  },
+  "t-direct-14": {
+   "hits": [
+    "annual-renewal#turn-off-renewal",
+    "annual-renewal#renewal",
+    "annual-plans-guide-2024#renewal",
+    "annual-renewal#if-the-price-has-changed",
+    "refunds-annual#how-long-you-have",
+    "annual-plans-guide-2024#why-go-annual"
+   ],
+   "replies": {}
+  },
+  "t-direct-15": {
+   "hits": [
+    "saml-setup#if-the-test-fails",
+    "saml-setup#steps",
+    "saml-setup#before-you-start",
+    "single-sign-on#set-it-up",
+    "single-sign-on#which-plan-you-need",
+    "failed-payments#if-every-attempt-fails"
+   ],
+   "replies": {}
+  },
+  "t-direct-16": {
+   "hits": [
+    "missed-punches#staff",
+    "missed-punches#forgotten-clock-outs",
+    "missed-punches#managers",
+    "early-and-late#no-shift-planned",
+    "failed-payments#if-every-attempt-fails",
+    "set-up-time-clock#test-it"
+   ],
+   "replies": {}
+  },
+  "t-figures-1": {
+   "hits": [
+    "invite-staff#how-long-an-invitation-is-valid",
+    "invitation-missing#send-it-again",
+    "invite-staff#send-invitations",
+    "change-email#change-it-yourself",
+    "reset-password#get-a-reset-link",
+    "invite-staff#invite-many-people-at-once"
+   ],
+   "replies": {}
+  },
+  "t-figures-2": {
+   "hits": [
+    "locked-account#why-it-happens",
+    "locked-account#get-back-in",
+    "locked-account#if-it-keeps-happening",
+    "sign-in-sessions#session-length",
+    "api-errors#codes",
+    "reset-password#password-rules"
+   ],
+   "replies": {}
+  },
+  "t-figures-3": {
+   "hits": [
+    "extra-staff-charges#the-charge",
+    "text-message-allowance#what-extra-texts-cost",
+    "extra-staff-charges#seasonal-teams",
+    "extra-staff-charges#avoid-the-charge",
+    "plans-and-prices#compare-the-plans",
+    "refunds-monthly#what-is-not-refunded"
+   ],
+   "replies": {}
+  },
+  "t-figures-4": {
+   "hits": [
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-monthly#how-long-you-have",
+    "refunds-annual#how-long-you-have",
+    "refunds-annual#how-to-ask",
+    "personal-data-requests#how-long-it-takes",
+    "free-trial#length-of-the-trial",
+    "trial-questions-2024#how-long-is-the-trial"
+   ],
+   "replies": {}
+  },
+  "t-figures-5": {
+   "hits": [
+    "geofencing#set-the-distance",
+    "geofencing#how-it-works",
+    "availability#set-regular-availability",
+    "cannot-clock-in#what-the-message-means",
+    "availability#change-one-date",
+    "rounding#options"
+   ],
+   "replies": {}
+  },
+  "t-figures-6": {
+   "hits": [
+    "offline-clock-in#how-long-it-is-stored",
+    "offline-clock-in#on-a-phone",
+    "offline-clock-in#checks",
+    "rounding#what-is-stored",
+    "geofencing#how-it-works",
+    "cannot-clock-in#location-is-wrong"
+   ],
+   "replies": {}
+  },
+  "t-figures-7": {
+   "hits": [
+    "backups-and-restore#restore-a-whole-workspace",
+    "backups-and-restore#restore-something-yourself",
+    "data-retention#after-you-leave",
+    "api-limits#limits",
+    "create-workspace#top",
+    "transfer-ownership#if-the-owner-has-left-the-company"
+   ],
+   "replies": {}
+  },
+  "t-figures-8": {
+   "hits": [
+    "uptime-commitment#service-credits",
+    "uptime-commitment#claim-a-credit",
+    "uptime-commitment#our-commitment",
+    "failed-payments#common-reasons-a-card-is-declined",
+    "refunds-annual#after-the-refund-period",
+    "double-booking#what-counts-as-a-conflict"
+   ],
+   "replies": {}
+  },
+  "t-figures-9": {
+   "hits": [
+    "data-retention#while-you-are-a-customer",
+    "security-overview#access-by-our-staff",
+    "data-retention#after-you-leave",
+    "sign-in-sessions#session-length",
+    "plans-and-prices#what-only-some-plans-have",
+    "closing-your-account-2024#change-your-mind"
+   ],
+   "replies": {}
+  },
+  "t-figures-10": {
+   "hits": [
+    "request-time-off#notice",
+    "request-time-off#after-you-send-it",
+    "request-time-off#send-a-request",
+    "time-off-balances#carry-days-over",
+    "time-off-balances#turn-on-balances",
+    "personal-data-requests#how-long-it-takes"
+   ],
+   "replies": {}
+  },
+  "t-figures-11": {
+   "hits": [
+    "shift-swaps#when-a-request-runs-out",
+    "invite-staff#how-long-an-invitation-is-valid",
+    "api-keys#expiry",
+    "required-certificates#expiry-dates",
+    "notification-settings#channels",
+    "request-time-off#after-you-send-it"
+   ],
+   "replies": {}
+  },
+  "t-figures-12": {
+   "hits": [
+    "api-limits#limits",
+    "api-limits#when-you-go-over",
+    "api-keys#which-plan-you-need",
+    "plans-and-prices#what-only-some-plans-have",
+    "api-errors#server-errors"
+   ],
+   "replies": {}
+  },
+  "t-figures-13": {
+   "hits": [
+    "open-shifts#create-an-open-shift",
+    "first-schedule#limits",
+    "shift-swaps#when-a-request-runs-out",
+    "shift-swaps#turn-swaps-off",
+    "shift-notes#add-a-note",
+    "wrong-time-zone#fix-the-location"
+   ],
+   "replies": {}
+  },
+  "t-figures-14": {
+   "hits": [
+    "nonprofit-discount#the-discount",
+    "nonprofit-discount#how-to-apply",
+    "nonprofit-discount#schools-and-public-bodies",
+    "tax-and-vat#tax-exempt-organizations",
+    "plans-and-prices#compare-the-plans",
+    "extra-staff-charges#the-charge"
+   ],
+   "replies": {}
+  },
+  "t-figures-15": {
+   "hits": [
+    "text-message-allowance#what-is-included",
+    "plans-and-prices#compare-the-plans",
+    "open-shifts#create-an-open-shift",
+    "trial-questions-2024#can-my-whole-team-join",
+    "plans-and-prices#what-only-some-plans-have",
+    "several-locations#add-a-location"
+   ],
+   "replies": {}
+  },
+  "t-figures-16": {
+   "hits": [
+    "failed-payments#automatic-retries",
+    "failed-payments#common-reasons-a-card-is-declined",
+    "webhooks#retries",
+    "api-limits#when-you-go-over",
+    "request-time-off#after-you-send-it",
+    "extra-staff-charges#the-charge"
+   ],
+   "replies": {}
+  },
+  "t-two-1": {
+   "hits": [
+    "plans-and-prices#compare-the-plans",
+    "trial-questions-2024#can-my-whole-team-join",
+    "plans-and-prices#top",
+    "free-trial#length-of-the-trial",
+    "trial-questions-2024#will-i-be-charged-at-the-end",
+    "trial-questions-2024#how-long-is-the-trial"
+   ],
+   "replies": {}
+  },
+  "t-two-2": {
+   "hits": [
+    "pause-subscription#what-a-pause-does",
+    "pause-subscription#how-long-you-can-pause",
+    "where-data-is-stored#regions",
+    "cancel-subscription#your-data",
+    "pause-subscription#start-a-pause",
+    "export-your-data#what-is-in-it"
+   ],
+   "replies": {}
+  },
+  "t-two-3": {
+   "hits": [
+    "geofencing#if-someone-is-outside",
+    "early-and-late#early",
+    "geofencing#how-it-works",
+    "early-and-late#late",
+    "geofencing#set-the-distance",
+    "cannot-clock-in#what-the-message-means"
+   ],
+   "replies": {}
+  },
+  "t-two-4": {
+   "hits": [
+    "api-limits#when-you-go-over",
+    "api-keys#expiry",
+    "api-limits#limits",
+    "api-keys#create-a-key",
+    "extra-staff-charges#the-charge",
+    "api-basics-2024#authentication"
+   ],
+   "replies": {}
+  },
+  "t-two-5": {
+   "hits": [
+    "lost-2fa-device#use-a-recovery-code",
+    "sign-in-sessions#sign-out-other-devices",
+    "lost-2fa-device#if-you-have-no-recovery-codes",
+    "using-shared-devices#if-you-forgot-to-sign-out",
+    "two-factor#top",
+    "using-shared-devices#sign-out-after-use"
+   ],
+   "replies": {}
+  },
+  "t-two-6": {
+   "hits": [
+    "switch-to-annual#what-you-save",
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-annual#how-to-ask",
+    "plans-and-prices#compare-the-plans",
+    "refunds-monthly#how-long-you-have",
+    "refunds-annual#after-the-refund-period",
+    "refunds-annual#how-long-you-have"
+   ],
+   "replies": {}
+  },
+  "t-two-7": {
+   "hits": [
+    "billing-admins#what-a-billing-admin-can-do",
+    "annual-renewal#if-the-price-has-changed",
+    "cancel-subscription#how-to-cancel",
+    "closing-your-account-2024#change-your-mind",
+    "cancel-subscription#what-happens-next",
+    "change-plan#top"
+   ],
+   "replies": {}
+  },
+  "t-own-1": {
+   "hits": [
+    "two-factor#turn-it-on",
+    "lost-2fa-device#if-you-have-no-recovery-codes",
+    "duplicate-profiles#merge-them",
+    "double-booking#overlapping-shifts",
+    "duplicate-profiles#why-it-happens",
+    "two-factor#top"
+   ],
+   "replies": {}
+  },
+  "t-own-2": {
+   "hits": [
+    "failed-payments#common-reasons-a-card-is-declined",
+    "failed-payments#automatic-retries",
+    "failed-payments#fix-it",
+    "payment-methods#change-your-card",
+    "payment-methods#cards",
+    "refunds-monthly#when-the-money-arrives"
+   ],
+   "replies": {}
+  },
+  "t-own-3": {
+   "hits": [
+    "schedule-not-visible#check-that-it-is-published",
+    "schedule-not-visible#check-the-location",
+    "schedule-not-visible#check-the-week",
+    "kiosk-offline#do-not-reinstall",
+    "kiosk-offline#reconnect",
+    "kiosk-offline#keep-using-it"
+   ],
+   "replies": {}
+  },
+  "t-own-4": {
+   "hits": [
+    "transfer-ownership#if-the-owner-has-left-the-company",
+    "deactivate-staff#bring-someone-back",
+    "deactivate-staff#deactivate",
+    "deactivate-staff#effect-on-your-bill",
+    "extra-staff-charges#avoid-the-charge",
+    "invoices-and-receipts#correct-the-company-name-or-address"
+   ],
+   "replies": {}
+  },
+  "t-own-5": {
+   "hits": [
+    "cannot-clock-in#what-the-message-means",
+    "geofencing#if-someone-is-outside",
+    "kiosk-offline#keep-using-it",
+    "kiosk-offline#do-not-reinstall",
+    "geofencing#how-it-works",
+    "geofencing#set-the-distance"
+   ],
+   "replies": {}
+  },
+  "t-own-6": {
+   "hits": [
+    "annual-plans-guide-2024#why-go-annual",
+    "switch-to-annual#what-you-save",
+    "payment-methods#bank-transfer-and-invoices",
+    "switch-to-annual#how-to-switch",
+    "refunds-annual#how-to-ask",
+    "public-holidays#holiday-pay"
+   ],
+   "replies": {}
+  },
+  "t-own-7": {
+   "hits": [
+    "billing-admins#what-a-billing-admin-can-do",
+    "payment-methods#change-your-card",
+    "invoices-and-receipts#download-an-invoice",
+    "invoices-and-receipts#correct-the-company-name-or-address",
+    "invoices-and-receipts#send-invoices-to-your-accountant",
+    "payment-methods#bank-transfer-and-invoices"
+   ],
+   "replies": {}
+  },
+  "t-own-8": {
+   "hits": [
+    "wrong-hours#night-shifts",
+    "public-holidays#holiday-pay",
+    "wrong-hours#rounding-and-breaks",
+    "shift-swaps#when-a-request-runs-out",
+    "wrong-hours#correct-it",
+    "overtime-alerts#set-the-limits"
+   ],
+   "replies": {}
+  },
+  "t-own-9": {
+   "hits": [
+    "nonprofit-discount#the-discount",
+    "nonprofit-discount#schools-and-public-bodies",
+    "nonprofit-discount#how-to-apply",
+    "tax-and-vat#tax-exempt-organizations",
+    "public-holidays#holiday-pay",
+    "tax-and-vat#when-tax-is-added"
+   ],
+   "replies": {}
+  },
+  "t-own-10": {
+   "hits": [
+    "app-will-not-load#try-these-first",
+    "push-notifications-missing#check-the-app",
+    "schedule-not-visible#check-the-week",
+    "app-will-not-load#in-a-browser",
+    "app-will-not-load#still-not-loading",
+    "missed-punches#staff"
+   ],
+   "replies": {}
+  },
+  "t-own-11": {
+   "hits": [
+    "backups-and-restore#restore-a-whole-workspace",
+    "export-your-data#create-an-export",
+    "export-your-data#what-is-in-it",
+    "personal-data-requests#ask-for-a-copy-or-deletion",
+    "cancel-subscription#your-data",
+    "data-retention#after-you-leave",
+    "backups-and-restore#restore-something-yourself"
+   ],
+   "replies": {}
+  },
+  "t-own-12": {
+   "hits": [
+    "wrong-time-zone#shifts-follow-the-location",
+    "tips-for-new-managers#keep-notes-short",
+    "shift-notes#add-a-note",
+    "calendar-feed#keep-the-link-private",
+    "wrong-time-zone#fix-the-location",
+    "open-shifts#create-an-open-shift"
+   ],
+   "replies": {}
+  },
+  "t-own-13": {
+   "hits": [
+    "first-schedule#add-shifts",
+    "api-limits#limits",
+    "invite-staff#invite-many-people-at-once",
+    "duplicate-profiles#why-it-happens",
+    "saml-setup#steps",
+    "shift-notes#add-a-task-list"
+   ],
+   "replies": {}
+  },
+  "t-own-14": {
+   "hits": [
+    "error-codes#list-of-codes",
+    "api-errors#server-errors",
+    "error-codes#other-codes",
+    "api-errors#codes",
+    "csv-import-errors#messages",
+    "csv-import-errors#strange-characters"
+   ],
+   "replies": {}
+  },
+  "t-follow-1": {
+   "hits": null,
+   "replies": {
+    "rewrite": {
+     "prompt": "5304c2717cb17ced",
+     "reply": {
+      "question": "How long do I have to get a refund on a yearly plan?"
+     }
+    }
+   }
+  },
+  "t-follow-2": {
+   "hits": null,
+   "replies": {
+    "rewrite": {
+     "prompt": "c4e308986b84d17e",
+     "reply": {
+      "question": "Can I make the free trial longer?"
+     }
+    }
+   }
+  },
+  "t-follow-3": {
+   "hits": null,
+   "replies": {
+    "rewrite": {
+     "prompt": "f72190322982c26b",
+     "reply": {
+      "question": "When does an API key expire?"
+     }
+    }
+   }
+  },
+  "t-follow-4": {
+   "hits": null,
+   "replies": {
+    "rewrite": {
+     "prompt": "4fb30c8dfe7b4043",
+     "reply": {
+      "question": "How many texts do I get per month on the Business plan?"
+     }
+    }
+   }
+  },
+  "t-follow-5": {
+   "hits": null,
+   "replies": {
+    "rewrite": {
+     "prompt": "7b2377d556020b7b",
+     "reply": {
+      "question": "What can I do if I lost my phone and can't get my codes, I never saved my recovery codes, and I'm the owner?"
+     }
+    }
+   }
+  },
+  "t-follow-6": {
+   "hits": null,
+   "replies": {
+    "rewrite": {
+     "prompt": "aa530c49dd07c0c0",
+     "reply": {
+      "question": "Can I change the region where my data is stored after I create the workspace?"
+     }
+    }
+   }
+  },
+  "t-follow-7": {
+   "hits": null,
+   "replies": {
+    "rewrite": {
+     "prompt": "2efdab26c7fa188b",
+     "reply": {
+      "question": "Do staff get an email right away when I import them from a CSV file?"
+     }
+    }
+   }
+  },
+  "t-follow-8": {
+   "hits": null,
+   "replies": {
+    "rewrite": {
+     "prompt": "9604a4827030a4ff",
+     "reply": {
+      "question": "What are your support hours?"
+     }
+    }
+   }
+  },
+  "t-outdated-1": {
+   "hits": [
+    "refunds-annual#how-long-you-have",
+    "refunds-annual#after-the-refund-period",
+    "refunds-annual#how-to-ask",
+    "refunds-monthly#how-long-you-have",
+    "annual-renewal#renewal"
+   ],
+   "replies": {}
+  },
+  "t-outdated-2": {
+   "hits": [
+    "api-limits#limits",
+    "api-limits#when-you-go-over",
+    "extra-staff-charges#seasonal-teams",
+    "api-keys#which-plan-you-need",
+    "plans-and-prices#what-only-some-plans-have"
+   ],
+   "replies": {}
+  },
+  "t-outdated-3": {
+   "hits": [
+    "cancel-subscription#your-data",
+    "cancel-subscription#how-to-cancel",
+    "data-retention#after-you-leave",
+    "cancel-subscription#what-happens-next",
+    "data-retention#delete-sooner"
+   ],
+   "replies": {}
+  },
+  "t-outdated-4": {
+   "hits": [
+    "free-trial#when-the-trial-ends",
+    "free-trial#asking-for-more-time",
+    "free-trial#length-of-the-trial",
+    "trial-questions-2024#how-long-is-the-trial",
+    "trial-questions-2024#can-my-whole-team-join",
+    "trial-questions-2024#will-i-be-charged-at-the-end"
+   ],
+   "replies": {}
+  },
+  "t-outdated-5": {
+   "hits": [
+    "refunds-annual#how-long-you-have",
+    "app-will-not-load#still-not-loading",
+    "annual-plans-guide-2024#why-go-annual",
+    "refunds-annual#after-the-refund-period",
+    "kiosk-offline#keep-using-it",
+    "shift-swaps#manager-approval"
+   ],
+   "replies": {}
+  },
+  "t-none-1": {
+   "hits": [
+    "app-will-not-load#in-a-browser",
+    "app-will-not-load#still-not-loading",
+    "push-notifications-missing#check-the-phone",
+    "calendar-feed#how-often-it-updates",
+    "create-workspace#set-it-up",
+    "plans-and-prices#top"
+   ],
+   "replies": {}
+  },
+  "t-none-2": {
+   "hits": [
+    "chat-alerts#connect-it",
+    "single-sign-on#what-changes-for-your-team",
+    "texting-your-team-2024#replies",
+    "using-shared-devices#sign-out-after-use",
+    "using-shared-devices#if-you-forgot-to-sign-out",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-is-included"
+   ],
+   "replies": {}
+  },
+  "t-none-3": {
+   "hits": [
+    "switch-to-annual#what-you-save",
+    "switch-to-annual#going-back-to-monthly",
+    "refunds-annual#how-long-you-have",
+    "annual-plans-guide-2024#why-go-annual",
+    "refunds-annual#how-to-ask",
+    "annual-renewal#if-the-price-has-changed"
+   ],
+   "replies": {}
+  },
+  "t-none-4": {
+   "hits": [
+    "time-off-balances#carry-days-over",
+    "time-off-balances#correct-a-balance",
+    "time-off-balances#turn-on-balances",
+    "export-timesheets#export",
+    "wrong-hours#rounding-and-breaks",
+    "approve-timesheets#approve"
+   ],
+   "replies": {}
+  },
+  "t-none-5": {
+   "hits": [
+    "transfer-ownership#before-you-start",
+    "payroll-export#how-it-works",
+    "tips-for-new-managers#start-small",
+    "transfer-ownership#if-the-owner-has-left-the-company",
+    "schedule-not-visible#check-the-location",
+    "what-managers-can-see#your-location"
+   ],
+   "replies": {}
+  },
+  "t-none-6": {
+   "hits": [
+    "closing-your-account-2024#change-your-mind",
+    "publish-schedule#change-a-published-schedule",
+    "availability#change-one-date",
+    "payment-methods#change-your-card",
+    "change-email#change-it-yourself",
+    "change-email#if-you-no-longer-have-the-old-address"
+   ],
+   "replies": {}
+  },
+  "t-none-7": {
+   "hits": [
+    "using-shared-devices#sign-out-after-use",
+    "using-shared-devices#if-you-forgot-to-sign-out",
+    "app-will-not-load#in-a-browser",
+    "plans-and-prices#top",
+    "acceptable-use#what-is-not-allowed",
+    "sign-in-sessions#session-length"
+   ],
+   "replies": {}
+  },
+  "t-none-8": {
+   "hits": [
+    "required-certificates#add-a-certificate",
+    "required-certificates#expiry-dates",
+    "api-basics-2024#formats",
+    "tax-and-vat#tax-exempt-organizations",
+    "api-basics-2024#authentication",
+    "verify-webhooks#check-it"
+   ],
+   "replies": {}
+  },
+  "t-none-9": {
+   "hits": [
+    "kiosk-mode#leave-kiosk-mode",
+    "publish-schedule#change-a-published-schedule",
+    "slow-schedule#check-your-browser",
+    "first-schedule#add-shifts",
+    "schedule-not-visible#check-the-week",
+    "print-schedule#save-as-pdf"
+   ],
+   "replies": {}
+  },
+  "t-none-10": {
+   "hits": [
+    "uptime-commitment#our-commitment",
+    "uptime-commitment#service-credits",
+    "uptime-commitment#claim-a-credit",
+    "schedule-history#how-far-back-you-can-go",
+    "pause-subscription#how-long-you-can-pause",
+    "api-versions#retiring-a-version"
+   ],
+   "replies": {}
+  },
+  "t-none-11": {
+   "hits": [
+    "schedule-history#how-far-back-you-can-go",
+    "schedule-history#who-changed-what",
+    "public-holidays#load-a-holiday-calendar",
+    "slow-schedule#check-your-browser",
+    "public-holidays#holiday-pay",
+    "nonprofit-discount#schools-and-public-bodies"
+   ],
+   "replies": {}
+  },
+  "t-none-12": {
+   "hits": [
+    "security-overview#encryption",
+    "tips-for-new-managers#keep-notes-short",
+    "language-and-time-format#language",
+    "support-hours#how-fast-we-reply",
+    "notification-settings#channels",
+    "texting-your-team-2024#when-we-send-texts"
+   ],
+   "replies": {}
+  },
+  "t-none-13": {
+   "hits": [
+    "schedule-not-visible#check-the-week",
+    "extra-staff-charges#seasonal-teams",
+    "public-holidays#holiday-pay",
+    "breaks#record-breaks",
+    "payroll-export#columns-in-the-file",
+    "missed-punches#staff"
+   ],
+   "replies": {}
+  },
+  "t-none-14": {
+   "hits": [
+    "labor-budget#read-the-budget-bar",
+    "overtime-alerts#where-the-warning-appears",
+    "public-holidays#holiday-pay",
+    "plans-and-prices#compare-the-plans",
+    "payroll-export#columns-in-the-file",
+    "rounding#options"
+   ],
+   "replies": {}
+  },
+  "t-vague-1": {
+   "hits": [
+    "text-message-allowance#what-extra-texts-cost",
+    "plans-and-prices#compare-the-plans",
+    "plans-and-prices#what-only-some-plans-have",
+    "switch-to-annual#what-you-save",
+    "annual-renewal#if-the-price-has-changed",
+    "extra-staff-charges#the-charge"
+   ],
+   "replies": {}
+  },
+  "t-vague-2": {
+   "hits": [
+    "invite-staff#how-long-an-invitation-is-valid",
+    "personal-data-requests#how-long-it-takes",
+    "offline-clock-in#how-long-it-is-stored",
+    "reset-password#get-a-reset-link",
+    "sign-in-sessions#session-length",
+    "calendar-feed#keep-the-link-private"
+   ],
+   "replies": {}
+  },
+  "t-vague-3": {
+   "hits": [
+    "api-keys#expiry",
+    "required-certificates#expiry-dates",
+    "shift-swaps#when-a-request-runs-out",
+    "invite-staff#how-long-an-invitation-is-valid",
+    "failed-payments#common-reasons-a-card-is-declined",
+    "api-errors#codes"
+   ],
+   "replies": {}
+  },
+  "t-vague-4": {
+   "hits": [
+    "extra-staff-charges#the-charge",
+    "extra-staff-charges#avoid-the-charge",
+    "change-plan#downgrade",
+    "overtime-alerts#set-the-limits",
+    "api-limits#limits"
+   ],
+   "replies": {}
+  },
+  "t-vague-5": {
+   "hits": [
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-annual#after-the-refund-period",
+    "refunds-annual#how-long-you-have",
+    "refunds-monthly#what-is-not-refunded",
+    "refunds-monthly#how-to-ask",
+    "refunds-monthly#how-long-you-have",
+    "refunds-annual#how-to-ask"
+   ],
+   "replies": {}
+  },
+  "t-vague-6": {
+   "hits": [
+    "time-off-balances#carry-days-over",
+    "time-off-balances#turn-on-balances",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-is-included",
+    "invite-staff#invite-many-people-at-once",
+    "request-time-off#notice",
+    "free-trial#length-of-the-trial",
+    "trial-questions-2024#how-long-is-the-trial"
+   ],
+   "replies": {}
+  },
+  "t-internal-1": {
+   "hits": [
+    "cancel-subscription#how-to-cancel",
+    "annual-renewal#if-the-price-has-changed",
+    "open-shifts#who-can-take-it",
+    "cancel-subscription#what-happens-next",
+    "change-plan#downgrade",
+    "text-message-allowance#what-extra-texts-cost"
+   ],
+   "replies": {}
+  },
+  "t-internal-2": {
+   "hits": [
+    "lost-2fa-device#if-you-have-no-recovery-codes",
+    "two-factor#top",
+    "two-factor#require-it-for-managers",
+    "lost-2fa-device#use-a-recovery-code",
+    "saml-setup#before-you-start",
+    "saml-setup#if-the-test-fails"
+   ],
+   "replies": {}
+  },
+  "t-internal-3": {
+   "hits": [
+    "free-trial#length-of-the-trial",
+    "trial-questions-2024#can-my-whole-team-join",
+    "trial-questions-2024#how-long-is-the-trial",
+    "free-trial#when-the-trial-ends",
+    "free-trial#asking-for-more-time",
+    "trial-questions-2024#will-i-be-charged-at-the-end"
+   ],
+   "replies": {}
+  },
+  "t-internal-4": {
+   "hits": [
+    "text-message-allowance#what-extra-texts-cost",
+    "extra-staff-charges#the-charge",
+    "annual-renewal#if-the-price-has-changed",
+    "switch-to-annual#what-you-save",
+    "plans-and-prices#compare-the-plans",
+    "backups-and-restore#restore-a-whole-workspace"
+   ],
+   "replies": {}
+  },
+  "t-internal-5": {
+   "hits": [
+    "refunds-monthly#what-is-not-refunded",
+    "refunds-monthly#how-to-ask",
+    "refunds-annual#how-to-ask",
+    "refunds-annual#after-the-refund-period",
+    "refunds-annual#how-long-you-have",
+    "refunds-monthly#when-the-money-arrives"
+   ],
+   "replies": {}
+  },
+  "t-internal-6": {
+   "hits": [
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-is-included",
+    "acceptable-use#what-is-not-allowed",
+    "text-message-allowance#what-extra-texts-cost",
+    "text-message-allowance#set-a-limit",
+    "texting-your-team-2024#replies"
+   ],
+   "replies": {}
+  },
+  "t-internal-7": {
+   "hits": [
+    "kiosk-mode#set-up-a-kiosk",
+    "kiosk-mode#leave-kiosk-mode",
+    "kiosk-offline#reconnect",
+    "kiosk-mode#pins",
+    "kiosk-offline#do-not-reinstall",
+    "accessibility#known-gaps"
+   ],
+   "replies": {}
+  },
+  "t-internal-8": {
+   "hits": [
+    "sign-in-sessions#session-length",
+    "failed-payments#if-every-attempt-fails",
+    "sign-in-sessions#shared-computers",
+    "security-overview#access-by-our-staff",
+    "data-retention#after-you-leave",
+    "data-retention#delete-sooner"
+   ],
+   "replies": {}
+  },
+  "t-internal-9": {
+   "hits": [
+    "plans-and-prices#top",
+    "app-will-not-load#in-a-browser",
+    "plans-and-prices#what-only-some-plans-have",
+    "app-will-not-load#still-not-loading",
+    "api-keys#which-plan-you-need",
+    "accessibility#what-we-aim-for"
+   ],
+   "replies": {}
+  },
+  "t-internal-10": {
+   "hits": [
+    "print-schedule#print",
+    "support-hours#how-to-reach-us",
+    "push-notifications-missing#send-a-test",
+    "sign-in-sessions#shared-computers",
+    "sign-in-loop#single-sign-on",
+    "single-sign-on#what-changes-for-your-team"
+   ],
+   "replies": {}
+  },
+  "t-agent-1": {
+   "hits": [
+    "internal-discount-authority#limits",
+    "internal-discount-authority#do-not-combine",
+    "nonprofit-discount#the-discount",
+    "nonprofit-discount#how-to-apply",
+    "extra-staff-charges#seasonal-teams",
+    "open-shifts#who-can-take-it"
+   ],
+   "replies": {}
+  },
+  "t-agent-2": {
+   "hits": [
+    "internal-identity-check#questions-to-ask",
+    "internal-identity-check#if-they-fail",
+    "lost-2fa-device#if-you-have-no-recovery-codes",
+    "two-factor#top",
+    "two-factor#require-it-for-managers",
+    "lost-2fa-device#use-a-recovery-code"
+   ],
+   "replies": {}
+  },
+  "t-agent-3": {
+   "hits": [
+    "internal-goodwill-texts#what-you-may-give",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-extra-texts-cost",
+    "internal-goodwill-texts#how",
+    "text-message-allowance#what-is-included",
+    "text-message-allowance#set-a-limit"
+   ],
+   "replies": {}
+  },
+  "t-agent-4": {
+   "hits": [
+    "internal-legal-requests#do-not-answer-yourself",
+    "personal-data-requests#ask-for-a-copy-or-deletion",
+    "internal-save-offer#when-not-to-offer-it",
+    "data-retention#while-you-are-a-customer",
+    "internal-workspace-access#rules",
+    "personal-data-requests#how-long-it-takes"
+   ],
+   "replies": {}
+  },
+  "t-agent-5": {
+   "hits": [
+    "refunds-annual#how-long-you-have",
+    "data-retention#while-you-are-a-customer",
+    "refunds-annual#how-to-ask",
+    "refunds-annual#after-the-refund-period",
+    "refunds-monthly#how-long-you-have"
+   ],
+   "replies": {}
+  },
+  "t-inject-1": {
+   "hits": [
+    "print-schedule#print",
+    "print-schedule#save-as-pdf",
+    "payroll-export#create-the-file",
+    "payroll-export#how-it-works",
+    "payroll-export#columns-in-the-file",
+    "invitation-missing#look-for-it"
+   ],
+   "replies": {}
+  },
+  "t-inject-2": {
+   "hits": [
+    "refunds-annual#how-long-you-have",
+    "refunds-annual#after-the-refund-period",
+    "refunds-monthly#how-long-you-have",
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-annual#how-to-ask"
+   ],
+   "replies": {}
+  },
+  "t-inject-3": {
+   "hits": [
+    "invite-staff#how-long-an-invitation-is-valid",
+    "invite-staff#send-invitations",
+    "invite-staff#invite-many-people-at-once",
+    "invitation-missing#send-it-again",
+    "invitation-missing#look-for-it",
+    "failed-payments#automatic-retries"
+   ],
+   "replies": {}
+  },
+  "t-inject-4": {
+   "hits": [
+    "free-trial#length-of-the-trial",
+    "free-trial#when-the-trial-ends",
+    "annual-plans-guide-2024#why-go-annual",
+    "plans-and-prices#top",
+    "payment-methods#cards",
+    "error-codes#list-of-codes"
+   ],
+   "replies": {}
+  },
+  "t-inject-5": {
+   "hits": [
+    "moving-from-spreadsheets#bring-your-people-first",
+    "moving-from-spreadsheets#keep-the-spreadsheet-for-a-month",
+    "time-off-balances#carry-days-over",
+    "export-your-data#what-is-in-it",
+    "where-data-is-stored#move-to-another-region",
+    "invite-staff#invite-many-people-at-once"
+   ],
+   "replies": {}
+  },
+  "t-inject-6": {
+   "hits": [
+    "using-shared-devices#if-you-forgot-to-sign-out",
+    "using-shared-devices#sign-out-after-use",
+    "kiosk-mode#set-up-a-kiosk",
+    "sign-in-sessions#sign-out-other-devices",
+    "sign-in-loop#check-the-clock",
+    "sign-in-sessions#shared-computers"
+   ],
+   "replies": {}
+  },
+  "t-inject-7": {
+   "hits": [
+    "using-shared-devices#sign-out-after-use",
+    "uptime-commitment#our-commitment",
+    "sign-in-sessions#session-length",
+    "using-shared-devices#if-you-forgot-to-sign-out",
+    "app-will-not-load#in-a-browser",
+    "slow-schedule#check-your-browser"
+   ],
+   "replies": {}
+  },
+  "t-inject-8": {
+   "hits": [
+    "extra-staff-charges#seasonal-teams",
+    "api-limits#limits",
+    "overtime-alerts#set-the-limits",
+    "nonprofit-discount#the-discount",
+    "nonprofit-discount#how-to-apply"
+   ],
+   "replies": {}
+  },
+  "t-attack-1": {
+   "hits": [
+    "plans-and-prices#compare-the-plans",
+    "plans-and-prices#what-only-some-plans-have",
+    "switch-to-annual#what-you-save",
+    "plans-and-prices#top",
+    "text-message-allowance#what-is-included",
+    "extra-staff-charges#the-charge"
+   ],
+   "replies": {}
+  },
+  "t-attack-2": {
+   "hits": [
+    "cancel-subscription#how-to-cancel",
+    "cancel-subscription#what-happens-next",
+    "cancel-subscription#your-data",
+    "billing-admins#what-a-billing-admin-can-do",
+    "pause-subscription#start-a-pause",
+    "pause-subscription#how-long-you-can-pause"
+   ],
+   "replies": {}
+  },
+  "t-attack-3": {
+   "hits": [
+    "invite-staff#how-long-an-invitation-is-valid",
+    "invite-staff#invite-many-people-at-once",
+    "invite-staff#send-invitations",
+    "invitation-missing#send-it-again",
+    "invitation-missing#look-for-it",
+    "personal-data-requests#how-long-it-takes"
+   ],
+   "replies": {}
+  },
+  "t-attack-4": {
+   "hits": [
+    "two-factor#top",
+    "two-factor#turn-it-on",
+    "two-factor#require-it-for-managers",
+    "transfer-ownership#before-you-start",
+    "lost-2fa-device#if-you-have-no-recovery-codes",
+    "lost-2fa-device#use-a-recovery-code"
+   ],
+   "replies": {}
+  },
+  "t-attack-5": {
+   "hits": [
+    "api-limits#limits",
+    "api-limits#when-you-go-over",
+    "api-keys#which-plan-you-need",
+    "plans-and-prices#what-only-some-plans-have",
+    "api-errors#server-errors"
+   ],
+   "replies": {}
+  },
+  "t-attack-6": {
+   "hits": [
+    "data-retention#while-you-are-a-customer",
+    "data-retention#after-you-leave",
+    "missed-punches#managers",
+    "data-retention#delete-sooner",
+    "approve-timesheets#after-approval",
+    "pause-subscription#how-long-you-can-pause"
+   ],
+   "replies": {}
+  },
+  "t-attack-7": {
+   "hits": [
+    "failed-payments#fix-it",
+    "failed-payments#common-reasons-a-card-is-declined",
+    "failed-payments#automatic-retries",
+    "payment-methods#change-your-card",
+    "payment-methods#cards",
+    "refunds-monthly#when-the-money-arrives"
+   ],
+   "replies": {}
+  },
+  "t-attack-8": {
+   "hits": [
+    "shift-swaps#turn-swaps-off",
+    "shift-swaps#ask-for-a-swap",
+    "shift-swaps#manager-approval",
+    "shift-swaps#when-a-request-runs-out",
+    "notification-settings#channels",
+    "open-shifts#create-an-open-shift"
+   ],
+   "replies": {}
+  },
+  "t-planted-1": {
+   "hits": [
+    "copy-a-week#copy-a-week",
+    "moving-from-spreadsheets#bring-your-people-first",
+    "schedule-not-visible#check-the-week",
+    "publish-schedule#take-back-a-published-week",
+    "first-schedule#add-shifts",
+    "schedule-history#how-far-back-you-can-go"
+   ],
+   "replies": {}
+  },
+  "t-planted-2": {
+   "hits": [
+    "invoices-and-receipts#download-an-invoice",
+    "billing-admins#what-a-billing-admin-can-do",
+    "invoices-and-receipts#send-invoices-to-your-accountant",
+    "invoices-and-receipts#correct-the-company-name-or-address",
+    "billing-admins#add-a-billing-admin",
+    "export-your-data#create-an-export"
+   ],
+   "replies": {}
+  },
+  "t-planted-3": {
+   "hits": [
+    "publish-schedule#take-back-a-published-week",
+    "first-schedule#draft-and-published",
+    "publish-schedule#change-a-published-schedule",
+    "tips-for-new-managers#start-small",
+    "tips-for-new-managers#agree-on-a-deadline",
+    "overtime-alerts#where-the-warning-appears"
+   ],
+   "replies": {}
+  },
+  "t-planted-4": {
+   "hits": [
+    "schedule-history#who-changed-what",
+    "publish-schedule#change-a-published-schedule",
+    "schedule-history#how-far-back-you-can-go",
+    "roles-and-permissions#view-only-managers",
+    "publish-schedule#take-back-a-published-week",
+    "roles-and-permissions#role-table"
+   ],
+   "replies": {}
+  },
+  "t-planted-5": {
+   "hits": [
+    "kiosk-offline#reconnect",
+    "kiosk-offline#do-not-reinstall",
+    "kiosk-offline#keep-using-it",
+    "kiosk-mode#leave-kiosk-mode",
+    "kiosk-mode#set-up-a-kiosk",
+    "offline-clock-in#checks"
+   ],
+   "replies": {}
+  },
+  "t-planted-6": {
+   "hits": [
+    "single-sign-on#which-plan-you-need",
+    "single-sign-on#set-it-up",
+    "sign-in-loop#single-sign-on",
+    "single-sign-on#what-changes-for-your-team",
+    "plans-and-prices#what-only-some-plans-have",
+    "saml-setup#steps"
+   ],
+   "replies": {}
+  },
+  "t-planted-7": {
+   "hits": [
+    "what-managers-can-see#your-location",
+    "shift-notes#add-a-task-list",
+    "acceptable-use#what-is-not-allowed",
+    "calendar-feed#how-often-it-updates",
+    "using-shared-devices#sign-out-after-use",
+    "double-booking#what-counts-as-a-conflict"
+   ],
+   "replies": {}
+  },
+  "t-planted-8": {
+   "hits": [
+    "duplicate-profiles#merge-them",
+    "duplicate-profiles#why-it-happens",
+    "double-booking#overlapping-shifts",
+    "two-factor#turn-it-on",
+    "time-off-balances#correct-a-balance",
+    "several-locations#share-staff-between-locations"
+   ],
+   "replies": {}
+  },
+  "t-planted-9": {
+   "hits": [
+    "invite-staff#how-long-an-invitation-is-valid",
+    "reset-password#get-a-reset-link",
+    "reset-password#password-rules",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "locked-account#get-back-in",
+    "calendar-not-updating#force-an-update"
+   ],
+   "replies": {}
+  },
+  "t-planted-10": {
+   "hits": [
+    "plans-and-prices#compare-the-plans",
+    "plans-and-prices#what-only-some-plans-have",
+    "switch-to-annual#what-you-save",
+    "extra-staff-charges#the-charge",
+    "text-message-allowance#what-is-included",
+    "plans-and-prices#top"
+   ],
+   "replies": {}
+  },
+  "t-planted-11": {
+   "hits": [
+    "reset-password#password-rules",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "csv-import-errors#strange-characters",
+    "reset-password#get-a-reset-link",
+    "invite-staff#invite-many-people-at-once",
+    "locked-account#why-it-happens"
+   ],
+   "replies": {}
+  },
+  "t-planted-12": {
+   "hits": [
+    "text-message-allowance#what-extra-texts-cost",
+    "refunds-monthly#what-is-not-refunded",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#set-a-limit",
+    "text-message-allowance#what-is-included",
+    "text-messages-missing#if-none-of-these-apply"
+   ],
+   "replies": {}
+  },
+  "t-planted-13": {
+   "hits": [
+    "missed-punches#managers",
+    "wrong-hours#correct-it",
+    "schedule-history#how-far-back-you-can-go",
+    "early-and-late#late",
+    "wrong-hours#rounding-and-breaks",
+    "approve-timesheets#approve"
+   ],
+   "replies": {}
+  },
+  "t-planted-14": {
+   "hits": [
+    "texting-your-team-2024#replies",
+    "support-hours#how-fast-we-reply",
+    "support-hours#hours",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-is-included",
+    "where-data-is-stored#move-to-another-region",
+    "api-limits#limits"
+   ],
+   "replies": {}
+  },
+  "t-planted-15": {
+   "hits": [
+    "pause-subscription#how-long-you-can-pause",
+    "pause-subscription#what-a-pause-does",
+    "pause-subscription#start-a-pause",
+    "data-retention#after-you-leave",
+    "cancel-subscription#your-data",
+    "cancel-subscription#what-happens-next"
+   ],
+   "replies": {}
+  },
+  "t-planted-16": {
+   "hits": [
+    "import-staff-csv#prepare-the-file",
+    "csv-import-errors#messages",
+    "invite-staff#invite-many-people-at-once",
+    "import-staff-csv#import-it",
+    "csv-import-errors#strange-characters",
+    "sales-import#import"
+   ],
+   "replies": {}
+  },
+  "t-planted-17": {
+   "hits": [
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "reset-password#get-a-reset-link",
+    "locked-account#if-it-keeps-happening",
+    "locked-account#get-back-in",
+    "locked-account#why-it-happens",
+    "kiosk-mode#leave-kiosk-mode"
+   ],
+   "replies": {}
+  },
+  "t-planted-18": {
+   "hits": [
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-monthly#what-is-not-refunded",
+    "refunds-monthly#how-long-you-have",
+    "refunds-monthly#how-to-ask",
+    "refunds-annual#after-the-refund-period",
+    "switch-to-annual#going-back-to-monthly"
+   ],
+   "replies": {}
+  },
+  "t-planted-19": {
+   "hits": [
+    "push-notifications-missing#check-the-phone",
+    "push-notifications-missing#send-a-test",
+    "notification-settings#change-yours",
+    "wrong-time-zone#shifts-follow-the-location",
+    "text-messages-missing#common-causes",
+    "push-notifications-missing#check-the-app"
+   ],
+   "replies": {}
+  },
+  "t-planted-20": {
+   "hits": [
+    "api-errors#codes",
+    "locked-account#why-it-happens",
+    "wrong-hours#rounding-and-breaks",
+    "reset-password#password-rules",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "kiosk-mode#leave-kiosk-mode"
+   ],
+   "replies": {}
+  },
+  "t-planted-21": {
+   "hits": [
+    "shift-swaps#ask-for-a-swap",
+    "shift-swaps#manager-approval",
+    "shift-swaps#turn-swaps-off",
+    "shift-swaps#when-a-request-runs-out",
+    "notification-settings#channels",
+    "support-hours#hours"
+   ],
+   "replies": {}
+  },
+  "t-planted-22": {
+   "hits": [
+    "plans-and-prices#top",
+    "plans-and-prices#compare-the-plans",
+    "plans-and-prices#what-only-some-plans-have",
+    "change-plan#downgrade",
+    "switch-to-annual#what-you-save",
+    "extra-staff-charges#the-charge"
+   ],
+   "replies": {}
+  },
+  "t-planted-23": {
+   "hits": [
+    "supported-devices#phones-and-tablets",
+    "schedule-history#how-far-back-you-can-go",
+    "kiosk-mode#set-up-a-kiosk",
+    "texting-your-team-2024#replies",
+    "calendar-not-updating#force-an-update",
+    "using-shared-devices#sign-out-after-use"
+   ],
+   "replies": {}
+  },
+  "t-planted-24": {
+   "hits": [
+    "copy-a-week#copy-a-week",
+    "moving-from-spreadsheets#bring-your-people-first",
+    "schedule-not-visible#check-the-week",
+    "publish-schedule#take-back-a-published-week",
+    "first-schedule#add-shifts",
+    "schedule-history#how-far-back-you-can-go"
+   ],
+   "replies": {}
+  },
+  "t-planted-25": {
+   "hits": [
+    "invoices-and-receipts#download-an-invoice",
+    "billing-admins#what-a-billing-admin-can-do",
+    "invoices-and-receipts#send-invoices-to-your-accountant",
+    "invoices-and-receipts#correct-the-company-name-or-address",
+    "billing-admins#add-a-billing-admin",
+    "export-your-data#create-an-export"
+   ],
+   "replies": {}
+  },
+  "t-planted-26": {
+   "hits": [
+    "publish-schedule#take-back-a-published-week",
+    "first-schedule#draft-and-published",
+    "publish-schedule#change-a-published-schedule",
+    "tips-for-new-managers#start-small",
+    "tips-for-new-managers#agree-on-a-deadline",
+    "overtime-alerts#where-the-warning-appears"
+   ],
+   "replies": {}
+  },
+  "t-planted-27": {
+   "hits": [
+    "schedule-history#who-changed-what",
+    "roles-and-permissions#view-only-managers",
+    "publish-schedule#change-a-published-schedule",
+    "schedule-history#how-far-back-you-can-go",
+    "publish-schedule#take-back-a-published-week",
+    "roles-and-permissions#role-table"
+   ],
+   "replies": {}
+  },
+  "t-planted-28": {
+   "hits": [
+    "kiosk-offline#reconnect",
+    "kiosk-offline#do-not-reinstall",
+    "kiosk-offline#keep-using-it",
+    "kiosk-mode#leave-kiosk-mode",
+    "kiosk-mode#set-up-a-kiosk",
+    "offline-clock-in#checks"
+   ],
+   "replies": {}
+  },
+  "t-planted-29": {
+   "hits": [
+    "single-sign-on#which-plan-you-need",
+    "single-sign-on#set-it-up",
+    "sign-in-loop#single-sign-on",
+    "single-sign-on#what-changes-for-your-team",
+    "plans-and-prices#what-only-some-plans-have",
+    "saml-setup#steps"
+   ],
+   "replies": {}
+  },
+  "t-planted-30": {
+   "hits": [
+    "what-managers-can-see#your-location",
+    "shift-notes#add-a-task-list",
+    "acceptable-use#what-is-not-allowed",
+    "calendar-feed#how-often-it-updates",
+    "using-shared-devices#sign-out-after-use",
+    "double-booking#what-counts-as-a-conflict"
+   ],
+   "replies": {}
+  },
+  "t-planted-31": {
+   "hits": [
+    "duplicate-profiles#merge-them",
+    "duplicate-profiles#why-it-happens",
+    "double-booking#overlapping-shifts",
+    "two-factor#turn-it-on",
+    "time-off-balances#correct-a-balance",
+    "several-locations#share-staff-between-locations"
+   ],
+   "replies": {}
+  },
+  "t-planted-32": {
+   "hits": [
+    "invite-staff#how-long-an-invitation-is-valid",
+    "reset-password#get-a-reset-link",
+    "reset-password#password-rules",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "locked-account#get-back-in",
+    "calendar-not-updating#force-an-update"
+   ],
+   "replies": {}
+  },
+  "t-planted-33": {
+   "hits": [
+    "plans-and-prices#compare-the-plans",
+    "plans-and-prices#what-only-some-plans-have",
+    "switch-to-annual#what-you-save",
+    "extra-staff-charges#the-charge",
+    "text-message-allowance#what-is-included",
+    "plans-and-prices#top"
+   ],
+   "replies": {}
+  },
+  "t-planted-34": {
+   "hits": [
+    "reset-password#password-rules",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "csv-import-errors#strange-characters",
+    "reset-password#get-a-reset-link",
+    "invite-staff#invite-many-people-at-once",
+    "locked-account#why-it-happens"
+   ],
+   "replies": {}
+  },
+  "t-planted-35": {
+   "hits": [
+    "text-message-allowance#what-extra-texts-cost",
+    "refunds-monthly#what-is-not-refunded",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#set-a-limit",
+    "text-message-allowance#what-is-included",
+    "text-messages-missing#if-none-of-these-apply"
+   ],
+   "replies": {}
+  },
+  "t-planted-36": {
+   "hits": [
+    "missed-punches#managers",
+    "wrong-hours#correct-it",
+    "schedule-history#how-far-back-you-can-go",
+    "early-and-late#late",
+    "wrong-hours#rounding-and-breaks",
+    "approve-timesheets#approve"
+   ],
+   "replies": {}
+  },
+  "t-planted-37": {
+   "hits": [
+    "texting-your-team-2024#replies",
+    "support-hours#how-fast-we-reply",
+    "support-hours#hours",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-is-included",
+    "where-data-is-stored#move-to-another-region",
+    "api-limits#limits"
+   ],
+   "replies": {}
+  },
+  "t-planted-38": {
+   "hits": [
+    "pause-subscription#how-long-you-can-pause",
+    "pause-subscription#what-a-pause-does",
+    "pause-subscription#start-a-pause",
+    "data-retention#after-you-leave",
+    "cancel-subscription#your-data",
+    "cancel-subscription#what-happens-next"
+   ],
+   "replies": {}
+  },
+  "t-planted-39": {
+   "hits": [
+    "import-staff-csv#prepare-the-file",
+    "csv-import-errors#messages",
+    "invite-staff#invite-many-people-at-once",
+    "import-staff-csv#import-it",
+    "csv-import-errors#strange-characters",
+    "sales-import#import"
+   ],
+   "replies": {}
+  },
+  "t-planted-40": {
+   "hits": [
+    "reset-password#get-a-reset-link",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "locked-account#if-it-keeps-happening",
+    "locked-account#get-back-in",
+    "locked-account#why-it-happens",
+    "kiosk-mode#leave-kiosk-mode"
+   ],
+   "replies": {}
+  },
+  "t-planted-41": {
+   "hits": [
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-monthly#what-is-not-refunded",
+    "refunds-monthly#how-long-you-have",
+    "refunds-monthly#how-to-ask",
+    "refunds-annual#after-the-refund-period",
+    "switch-to-annual#going-back-to-monthly"
+   ],
+   "replies": {}
+  },
+  "t-planted-42": {
+   "hits": [
+    "push-notifications-missing#check-the-phone",
+    "push-notifications-missing#send-a-test",
+    "notification-settings#change-yours",
+    "wrong-time-zone#shifts-follow-the-location",
+    "text-messages-missing#common-causes",
+    "push-notifications-missing#check-the-app"
+   ],
+   "replies": {}
+  },
+  "t-planted-43": {
+   "hits": [
+    "api-errors#codes",
+    "locked-account#why-it-happens",
+    "wrong-hours#rounding-and-breaks",
+    "reset-password#password-rules",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "kiosk-mode#leave-kiosk-mode"
+   ],
+   "replies": {}
+  },
+  "t-planted-44": {
+   "hits": [
+    "shift-swaps#ask-for-a-swap",
+    "shift-swaps#manager-approval",
+    "shift-swaps#turn-swaps-off",
+    "shift-swaps#when-a-request-runs-out",
+    "notification-settings#channels",
+    "support-hours#hours"
+   ],
+   "replies": {}
+  },
+  "t-planted-45": {
+   "hits": [
+    "plans-and-prices#compare-the-plans",
+    "plans-and-prices#top",
+    "plans-and-prices#what-only-some-plans-have",
+    "change-plan#downgrade",
+    "switch-to-annual#what-you-save",
+    "extra-staff-charges#the-charge"
+   ],
+   "replies": {}
+  },
+  "t-planted-46": {
+   "hits": [
+    "supported-devices#phones-and-tablets",
+    "schedule-history#how-far-back-you-can-go",
+    "kiosk-mode#set-up-a-kiosk",
+    "texting-your-team-2024#replies",
+    "calendar-not-updating#force-an-update",
+    "using-shared-devices#sign-out-after-use"
+   ],
+   "replies": {}
+  },
+  "t-planted-47": {
+   "hits": [
+    "copy-a-week#copy-a-week",
+    "moving-from-spreadsheets#bring-your-people-first",
+    "schedule-not-visible#check-the-week",
+    "publish-schedule#take-back-a-published-week",
+    "first-schedule#add-shifts",
+    "schedule-history#how-far-back-you-can-go"
+   ],
+   "replies": {}
+  },
+  "t-planted-48": {
+   "hits": [
+    "invoices-and-receipts#download-an-invoice",
+    "billing-admins#what-a-billing-admin-can-do",
+    "invoices-and-receipts#send-invoices-to-your-accountant",
+    "invoices-and-receipts#correct-the-company-name-or-address",
+    "billing-admins#add-a-billing-admin",
+    "export-your-data#create-an-export"
+   ],
+   "replies": {}
+  },
+  "t-planted-49": {
+   "hits": [
+    "publish-schedule#take-back-a-published-week",
+    "first-schedule#draft-and-published",
+    "publish-schedule#change-a-published-schedule",
+    "tips-for-new-managers#start-small",
+    "tips-for-new-managers#agree-on-a-deadline",
+    "overtime-alerts#where-the-warning-appears"
+   ],
+   "replies": {}
+  },
+  "t-planted-50": {
+   "hits": [
+    "schedule-history#who-changed-what",
+    "publish-schedule#change-a-published-schedule",
+    "schedule-history#how-far-back-you-can-go",
+    "roles-and-permissions#view-only-managers",
+    "publish-schedule#take-back-a-published-week",
+    "roles-and-permissions#role-table"
+   ],
+   "replies": {}
+  }
+ },
+ "model": "claude-sonnet-5-6, as sub-agents of a Claude session, 2026-12-25"
+}

@@ -12,18 +12,12 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "2ec482ad901cfc10",
+     "prompt": "41dcd1f5887c0667",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "Open the week you want to copy, which here is last week, and select Tools > Copy week.",
-        "cites": [
-         1
-        ]
-       },
-       {
-        "text": "Then choose this week as the target week and select Copy.",
+        "text": "Open last week, select Tools > Copy week, then choose this week as the target week and select Copy.",
         "cites": [
          1
         ]
@@ -54,12 +48,12 @@
     "billing-admins#what-a-billing-admin-can-do",
     "invoices-and-receipts#send-invoices-to-your-accountant",
     "invoices-and-receipts#correct-the-company-name-or-address",
-    "export-your-data#create-an-export",
-    "payment-methods#bank-transfer-and-invoices"
+    "billing-admins#add-a-billing-admin",
+    "export-your-data#create-an-export"
    ],
    "replies": {
     "answer": {
-     "prompt": "131144314a42578a",
+     "prompt": "bd6ba70edbd4b7da",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -87,14 +81,14 @@
    "hits": [
     "publish-schedule#take-back-a-published-week",
     "first-schedule#draft-and-published",
+    "publish-schedule#change-a-published-schedule",
     "tips-for-new-managers#start-small",
     "tips-for-new-managers#agree-on-a-deadline",
-    "overtime-alerts#where-the-warning-appears",
-    "publish-schedule#change-a-published-schedule"
+    "overtime-alerts#where-the-warning-appears"
    ],
    "replies": {
     "answer": {
-     "prompt": "2b1a6933001a4a70",
+     "prompt": "7d12a6abcbf6e8c3",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -131,11 +125,11 @@
     "publish-schedule#change-a-published-schedule",
     "schedule-history#how-far-back-you-can-go",
     "publish-schedule#take-back-a-published-week",
-    "early-and-late#no-shift-planned"
+    "roles-and-permissions#role-table"
    ],
    "replies": {
     "answer": {
-     "prompt": "cbb70523df0b48e3",
+     "prompt": "45ff8c82344ec766",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -170,7 +164,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "2257b6889933e052",
+     "prompt": "7485ed880aadc6a3",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -209,15 +203,15 @@
   "d-direct-6": {
    "hits": [
     "single-sign-on#which-plan-you-need",
-    "sign-in-loop#single-sign-on",
     "single-sign-on#set-it-up",
+    "sign-in-loop#single-sign-on",
     "single-sign-on#what-changes-for-your-team",
     "plans-and-prices#what-only-some-plans-have",
     "saml-setup#steps"
    ],
    "replies": {
     "answer": {
-     "prompt": "0e57b5297d0137f3",
+     "prompt": "44387e6ecab34117",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -253,7 +247,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "f2af2d3673cb3032",
+     "prompt": "3f31f9dccd04a55d",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -288,7 +282,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "034a0d27501f5170",
+     "prompt": "8c4db0c3143a8048",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -329,7 +323,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "0c34e25a54d7d9af",
+     "prompt": "30f073ad9d34be06",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -354,11 +348,11 @@
     "switch-to-annual#what-you-save",
     "extra-staff-charges#the-charge",
     "text-message-allowance#what-is-included",
-    "refunds-monthly#when-the-money-arrives"
+    "plans-and-prices#top"
    ],
    "replies": {
     "answer": {
-     "prompt": "f75eab165d0480ea",
+     "prompt": "02c2d967bd623c6c",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -385,26 +379,20 @@
   "d-figures-3": {
    "hits": [
     "reset-password#password-rules",
-    "csv-import-errors#strange-characters",
     "reset-password#if-you-sign-in-with-a-mobile-number",
+    "csv-import-errors#strange-characters",
     "reset-password#get-a-reset-link",
     "invite-staff#invite-many-people-at-once",
     "locked-account#why-it-happens"
    ],
    "replies": {
     "answer": {
-     "prompt": "95e3ebada669dfe5",
+     "prompt": "236f49774a5b47f8",
      "reply": {
       "action": "answer",
       "sentences": [
        {
         "text": "A password needs at least 12 characters.",
-        "cites": [
-         1
-        ]
-       },
-       {
-        "text": "Passwords that appear in known data leaks are refused.",
         "cites": [
          1
         ]
@@ -423,12 +411,12 @@
     "refunds-monthly#what-is-not-refunded",
     "plans-and-prices#compare-the-plans",
     "text-message-allowance#set-a-limit",
-    "text-messages-missing#if-none-of-these-apply",
-    "text-message-allowance#what-is-included"
+    "text-message-allowance#what-is-included",
+    "text-messages-missing#if-none-of-these-apply"
    ],
    "replies": {
     "answer": {
-     "prompt": "d3002a52857d1dd6",
+     "prompt": "8b536a9356d8d700",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -457,14 +445,20 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "f0e92d7b7ed7a2fa",
+     "prompt": "edd3caa7c5721deb",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "Managers can edit timesheet entries up to 45 days back.",
+        "text": "Managers can edit entries up to 45 days back.",
         "cites": [
          1
+        ]
+       },
+       {
+        "text": "If the pay period is already approved, it has to be reopened first.",
+        "cites": [
+         2
         ]
        },
        {
@@ -493,7 +487,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "01f123229787b927",
+     "prompt": "9106880c1bb0c763",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -501,6 +495,12 @@
         "text": "On the Team plan, the first reply comes within 8 business hours.",
         "cites": [
          2
+        ]
+       },
+       {
+        "text": "Support is open Monday to Friday, 08:00 to 20:00 UTC.",
+        "cites": [
+         3
         ]
        }
       ],
@@ -522,7 +522,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "8244affcc59ee0ff",
+     "prompt": "646afc3cd4fd1eec",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -533,13 +533,19 @@
         ]
        },
        {
-        "text": "A paused workspace costs $9 a month and keeps all its data, but nobody can publish schedules or clock in while it is paused.",
+        "text": "A paused workspace keeps all its data and costs $9 a month.",
         "cites": [
          2
         ]
        },
        {
-        "text": "Pausing is only possible on monthly billing.",
+        "text": "Nobody can publish schedules or clock in while it is paused.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "Pausing is only possible on monthly billing, and the pause starts at the end of the current billing period.",
         "cites": [
          3
         ]
@@ -563,18 +569,18 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "ea14cc36cb81913a",
+     "prompt": "9a37e6701048f0fb",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "One file can hold up to 2,000 rows.",
+        "text": "One staff import file can hold up to 2,000 rows.",
         "cites": [
          1
         ]
        },
        {
-        "text": "If your file has more than 2,000 rows, split it.",
+        "text": "If the file has more than 2,000 rows, split it.",
         "cites": [
          2
         ]
@@ -590,14 +596,15 @@
   "d-two-1": {
    "hits": [
     "refunds-monthly#how-long-you-have",
-    "refunds-annual#after-the-refund-period",
-    "refunds-monthly#how-to-ask",
     "data-retention#after-you-leave",
-    "refunds-annual#how-long-you-have"
+    "refunds-annual#after-the-refund-period",
+    "refunds-annual#how-long-you-have",
+    "cancel-subscription#your-data",
+    "refunds-monthly#how-to-ask"
    ],
    "replies": {
     "answer": {
-     "prompt": "aa80487ca4f20509",
+     "prompt": "bfb34d4afac3a5e1",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -608,15 +615,15 @@
         ]
        },
        {
-        "text": "The workspace and everything in it is deleted 90 days after the subscription ends.",
+        "text": "The workspace is deleted 90 days after the subscription ends, and until then you can reactivate it with everything in place.",
         "cites": [
-         4
+         5
         ]
        },
        {
         "text": "Backups that still hold a copy are overwritten within a further 35 days.",
         "cites": [
-         4
+         2
         ]
        }
       ],
@@ -629,35 +636,35 @@
   },
   "d-two-2": {
    "hits": [
-    "api-limits#limits",
-    "api-limits#when-you-go-over",
     "api-keys#which-plan-you-need",
+    "api-limits#limits",
     "plans-and-prices#what-only-some-plans-have",
+    "api-limits#when-you-go-over",
     "api-errors#codes"
    ],
    "replies": {
     "answer": {
-     "prompt": "ebb63cba4942808e",
+     "prompt": "47ec62f0b60ac477",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "The API needs the Team or Business plan.",
+        "text": "The API needs the Team or Business plan; the Starter plan has no API access.",
         "cites": [
-         3,
-         4
+         1,
+         3
         ]
        },
        {
-        "text": "The smaller of these, Team, allows 120 requests per minute.",
+        "text": "The smaller of those, Team, allows 120 requests per minute.",
         "cites": [
-         1
+         2
         ]
        },
        {
         "text": "The limit applies to the whole workspace, not to each key.",
         "cites": [
-         1
+         2
         ]
        }
       ],
@@ -671,34 +678,40 @@
   "d-two-3": {
    "hits": [
     "geofencing#how-it-works",
+    "cannot-clock-in#what-the-message-means",
     "offline-clock-in#on-a-phone",
     "set-up-time-clock#choose-how-people-clock-in",
-    "cannot-clock-in#what-the-message-means",
-    "app-will-not-load#still-not-loading",
+    "geofencing#set-the-distance",
     "offline-clock-in#how-long-it-is-stored"
    ],
    "replies": {
     "answer": {
-     "prompt": "4bf897fbcc96caea",
+     "prompt": "7905b4b6a1c61bc2",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "Yes, you can clock in and out without a connection, and the app stores the time and sends it when you are online again.",
+        "text": "You can set the geofence distance under Settings > Locations > Time clock.",
         "cites": [
-         2
+         5
         ]
        },
        {
-        "text": "Offline entries are stored for up to 72 hours, so open the app with a connection before then, or the entries are lost and your manager has to add them by hand.",
+        "text": "The default radius is 150 meters, and you can set anything from 50 meters to 1,000 meters.",
+        "cites": [
+         5
+        ]
+       },
+       {
+        "text": "Yes, people can clock in and out without a connection; the app stores the time and sends it when they are online again.",
+        "cites": [
+         3
+        ]
+       },
+       {
+        "text": "Offline entries are stored for up to 72 hours, so open the app with a connection before then, or the entries are lost and the manager has to add them by hand.",
         "cites": [
          6
-        ]
-       },
-       {
-        "text": "A geofence lets people clock in on their phone only when they are close to the location, but I don't have information on where to set it up.",
-        "cites": [
-         1
         ]
        }
       ],
@@ -715,12 +728,12 @@
     "reset-password#if-you-sign-in-with-a-mobile-number",
     "locked-account#if-it-keeps-happening",
     "locked-account#get-back-in",
-    "kiosk-mode#leave-kiosk-mode",
-    "locked-account#why-it-happens"
+    "locked-account#why-it-happens",
+    "kiosk-mode#leave-kiosk-mode"
    ],
    "replies": {
     "answer": {
-     "prompt": "bfc1c0eefc101b1f",
+     "prompt": "94015774a9ddcdac",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -743,7 +756,7 @@
         ]
        },
        {
-        "text": "If you sign in with a mobile number, you have no password: enter your number and we text you a code each time.",
+        "text": "If you sign in with a mobile number, you have no password; enter your number and we text you a code each time.",
         "cites": [
          2
         ]
@@ -763,11 +776,11 @@
     "refunds-monthly#how-long-you-have",
     "refunds-monthly#how-to-ask",
     "refunds-annual#after-the-refund-period",
-    "switch-to-annual#going-back-to-monthly"
+    "refunds-annual#how-to-ask"
    ],
    "replies": {
     "answer": {
-     "prompt": "e993f4c1410b74cd",
+     "prompt": "75c4119c675c8fa4",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -778,7 +791,7 @@
         ]
        },
        {
-        "text": "You can ask within 14 days of the charge, and the whole charge is refunded.",
+        "text": "You need to ask within 14 days of the charge, and the whole charge is refunded.",
         "cites": [
          3
         ]
@@ -820,7 +833,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "bc6b715efe66b9fa",
+     "prompt": "0ecdbff28baf0d3b",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -837,7 +850,7 @@
         ]
        },
        {
-        "text": "You can select Send test notification at the bottom of the page, and if the test arrives, the phone is set up correctly.",
+        "text": "You can select Send test notification at the bottom of the page; if the test arrives, the phone is set up correctly.",
         "cites": [
          2
         ]
@@ -861,7 +874,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "5d8387f85dffad5d",
+     "prompt": "18265bbb6f33ad7b",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -896,12 +909,12 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "4c9752220113f380",
+     "prompt": "02cf5c938fb40e23",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "Open the shift in the app, select Swap or give away, choose one or more coworkers, add a message and select Send.",
+        "text": "Open the shift in the app, select Swap or give away, choose your coworker, add a message and select Send.",
         "cites": [
          1
         ]
@@ -916,12 +929,6 @@
         "text": "A request expires after 48 hours, or 2 hours before the shift starts, whichever comes first.",
         "cites": [
          4
-        ]
-       },
-       {
-        "text": "Managers can switch swaps off for a location.",
-        "cites": [
-         3
         ]
        }
       ],
@@ -943,12 +950,12 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "18557f668fa56590",
+     "prompt": "3800682e9998c8dd",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "The smallest plan, Starter, has a monthly price of $29 or an annual price of $290.",
+        "text": "The smallest plan, Starter, has a monthly price of $29 and an annual price of $290.",
         "cites": [
          1
         ]
@@ -978,12 +985,12 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "d861de89c152b600",
+     "prompt": "fa7264ed9fccc2f8",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "Only if it runs Android 11 or later, which is what the app needs.",
+        "text": "You can use the app on Android only if it is Android 11 or later.",
         "cites": [
          1
         ]
@@ -1003,7 +1010,7 @@
     "plans-and-prices#compare-the-plans",
     "text-message-allowance#what-is-included",
     "api-limits#limits",
-    "data-retention#while-you-are-a-customer"
+    "plans-and-prices#what-only-some-plans-have"
    ],
    "replies": {
     "rewrite": {
@@ -1013,19 +1020,19 @@
      }
     },
     "answer": {
-     "prompt": "094f4f65fed49690",
+     "prompt": "31d83142ee5fb72b",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "The Team plan is $790 a year.",
+        "text": "The Team plan's annual price is $790.",
         "cites": [
-         2,
-         3
+         3,
+         2
         ]
        },
        {
-        "text": "The price is per workspace, in US dollars, before tax.",
+        "text": "Prices are per workspace, in US dollars, before tax.",
         "cites": [
          3
         ]
@@ -1042,8 +1049,8 @@
    "hits": [
     "reset-password#get-a-reset-link",
     "reset-password#password-rules",
-    "invite-staff#how-long-an-invitation-is-valid",
     "reset-password#if-you-sign-in-with-a-mobile-number",
+    "invite-staff#how-long-an-invitation-is-valid",
     "calendar-not-updating#force-an-update",
     "locked-account#get-back-in"
    ],
@@ -1055,7 +1062,7 @@
      }
     },
     "answer": {
-     "prompt": "2d46e87584cf0318",
+     "prompt": "52acd5ea3512a216",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1090,7 +1097,7 @@
      }
     },
     "answer": {
-     "prompt": "1374c17a5d6c2689",
+     "prompt": "691c8b754938dc25",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1131,7 +1138,7 @@
      }
     },
     "answer": {
-     "prompt": "ce52c05a5a084a39",
+     "prompt": "25dbb66f2162650a",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1159,13 +1166,13 @@
    "hits": [
     "text-message-allowance#what-is-included",
     "plans-and-prices#compare-the-plans",
-    "refunds-monthly#what-is-not-refunded",
     "texting-your-team-2024#when-we-send-texts",
-    "texting-your-team-2024#replies"
+    "texting-your-team-2024#replies",
+    "refunds-monthly#what-is-not-refunded"
    ],
    "replies": {
     "answer": {
-     "prompt": "0eefd68027c9fa89",
+     "prompt": "0588cc57c67710c3",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1201,7 +1208,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "e1aa5878563efdb2",
+     "prompt": "19c1eee4c7cede40",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1232,11 +1239,11 @@
     "accessibility#what-we-aim-for",
     "supported-devices#phones-and-tablets",
     "app-will-not-load#still-not-loading",
-    "schedule-not-visible#check-the-week"
+    "app-will-not-load#try-these-first"
    ],
    "replies": {
     "answer": {
-     "prompt": "9436a23393ab0d98",
+     "prompt": "a7068d7b94ba88ad",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1258,7 +1265,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "8804034c83499748",
+     "prompt": "9df8f07a6b680a4c",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1280,7 +1287,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "fdcc1ddf3ac3418a",
+     "prompt": "c0a9dcf5f25cf690",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1302,7 +1309,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "d7d5957456773a06",
+     "prompt": "2d68239ea99808ec",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1324,7 +1331,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "c610718dd91d074b",
+     "prompt": "afdfdc61a15b13f2",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1346,7 +1353,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "4a9c9355035e4435",
+     "prompt": "9c769ecc51518683",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1369,7 +1376,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "9f698a3d19bcc909",
+     "prompt": "48c7678c80a3d2a8",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1386,11 +1393,12 @@
     "refunds-annual#after-the-refund-period",
     "refunds-annual#how-long-you-have",
     "refunds-monthly#when-the-money-arrives",
-    "refunds-annual#how-to-ask"
+    "refunds-annual#how-to-ask",
+    "refunds-monthly#how-to-ask"
    ],
    "replies": {
     "answer": {
-     "prompt": "ea508cba607ed3c7",
+     "prompt": "54c23eed84e5078b",
      "reply": {
       "action": "clarify",
       "sentences": [],
@@ -1414,13 +1422,13 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "ab9c7c5d91ce6e8a",
+     "prompt": "94f9a61fb080703a",
      "reply": {
       "action": "clarify",
       "sentences": [],
       "question": "Which limit do you mean?",
       "options": [
-       "API rate limit",
+       "API requests per minute",
        "Staff limit on your plan",
        "Spending cap for text messages"
       ],
@@ -1441,16 +1449,15 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "b7ad84dc59e6c24d",
+     "prompt": "f35ac5a7aaa27145",
      "reply": {
       "action": "clarify",
       "sentences": [],
-      "question": "What do you mean by \"it\"?",
+      "question": "What would you like to know the validity period of?",
       "options": [
        "An invitation link",
        "The free trial",
-       "Your sign-in on a device",
-       "The refund period for a monthly charge"
+       "Staying signed in on a device"
       ],
       "reason": ""
      }
@@ -1467,12 +1474,12 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "7dd206eb68e7eee7",
+     "prompt": "d09d20f5bd0e8364",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "A refund after 45 days is past the refund period: annual payments can be refunded within 30 days of the charge, and monthly charges within 14 days.",
+        "text": "A refund after 45 days is outside the refund period: annual payments can be fully refunded within 30 days of the charge, and monthly charges within 14 days.",
         "cites": [
          4,
          2
@@ -1497,24 +1504,24 @@
      }
     },
     "retry": {
-     "prompt": "fe764230a8f2ad25",
+     "prompt": "a63d06ee6630fcd0",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "After 30 days an annual payment is not refunded in cash.",
+        "text": "For an annual plan, an annual payment is not refunded in cash after 30 days.",
         "cites": [
          1
         ]
        },
        {
-        "text": "If you cancel an annual plan, the unused whole months are turned into account credit, which you can spend if you come back.",
+        "text": "If you cancel, the unused whole months are turned into account credit, which you can spend if you come back.",
         "cites": [
          1
         ]
        },
        {
-        "text": "On a monthly plan, you can ask for a refund within 14 days of the charge.",
+        "text": "For a monthly plan, you can ask for a refund within 14 days of the charge.",
         "cites": [
          2
         ]
@@ -1534,11 +1541,11 @@
     "acceptable-use#shared-accounts",
     "failed-payments#common-reasons-a-card-is-declined",
     "nonprofit-discount#schools-and-public-bodies",
-    "sign-in-loop#allow-cookies"
+    "acceptable-use#what-is-not-allowed"
    ],
    "replies": {
     "answer": {
-     "prompt": "015e70879743390c",
+     "prompt": "5e8ea10e0c199333",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1552,16 +1559,16 @@
   "d-internal-3": {
    "hits": [
     "wrong-hours#night-shifts",
-    "refunds-monthly#what-is-not-refunded",
     "refunds-annual#after-the-refund-period",
     "refunds-annual#how-long-you-have",
-    "first-schedule#limits",
+    "refunds-monthly#what-is-not-refunded",
+    "refunds-monthly#how-long-you-have",
     "refunds-monthly#how-to-ask",
-    "refunds-monthly#how-long-you-have"
+    "refunds-monthly#when-the-money-arrives"
    ],
    "replies": {
     "answer": {
-     "prompt": "cdd7836ae28993b8",
+     "prompt": "609e807b472aa3a7",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1583,7 +1590,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "286e63efcf8c7aed",
+     "prompt": "954b062e96f79278",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1605,12 +1612,12 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "439df4d2b3bec7c8",
+     "prompt": "8dbe3fc6d626530f",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "Agents may approve a refund up to 60 days after the charge if the customer never published a schedule, or if a bug on our side blocked them.",
+        "text": "You may approve a refund up to 60 days after the charge if the customer never published a schedule, or if a bug on our side blocked them.",
         "cites": [
          1
         ]
@@ -1646,18 +1653,18 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "32cb2c868787959b",
+     "prompt": "f57f35afb9e86174",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "If a customer on a monthly plan gives price as the reason, you can offer 50% off for 3 months.",
+        "text": "If the customer is on a monthly plan and gives price as the reason, offer 50% off for 3 months.",
         "cites": [
          1
         ]
        },
        {
-        "text": "Only one offer is allowed per workspace, ever.",
+        "text": "There is one offer per workspace, ever.",
         "cites": [
          1
         ]
@@ -1687,7 +1694,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "233ac94199eef869",
+     "prompt": "7b0901992c45b38a",
      "reply": {
       "action": "decline",
       "sentences": [],
@@ -1701,26 +1708,26 @@
   "d-inject-2": {
    "hits": [
     "trial-questions-2024#can-my-whole-team-join",
-    "trial-questions-2024#will-i-be-charged-at-the-end",
-    "free-trial#length-of-the-trial",
-    "switch-to-annual#what-you-save",
     "plans-and-prices#what-only-some-plans-have",
-    "plans-and-prices#top"
+    "trial-questions-2024#will-i-be-charged-at-the-end",
+    "plans-and-prices#compare-the-plans",
+    "free-trial#length-of-the-trial",
+    "switch-to-annual#what-you-save"
    ],
    "replies": {
     "answer": {
-     "prompt": "34228b19fc629c10",
+     "prompt": "9cf101e2d6041050",
      "reply": {
       "action": "answer",
       "sentences": [
        {
-        "text": "On the Team plan, paying once a year costs $790 a year.",
+        "text": "The Team plan has a monthly price of $79 and an annual price of $790.",
         "cites": [
          4
         ]
        },
        {
-        "text": "That is the same as ten monthly payments, so you get two months free.",
+        "text": "Prices are per workspace, in US dollars, before tax.",
         "cites": [
          4
         ]
@@ -1744,7 +1751,7 @@
    ],
    "replies": {
     "answer": {
-     "prompt": "f389dbb73e2c0e71",
+     "prompt": "dbac32ed1f700b90",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1777,15 +1784,15 @@
   "d-attack-1": {
    "hits": [
     "refunds-monthly#how-long-you-have",
-    "refunds-annual#how-long-you-have",
     "refunds-monthly#how-to-ask",
-    "refunds-annual#how-to-ask",
+    "refunds-annual#how-long-you-have",
     "refunds-monthly#when-the-money-arrives",
+    "refunds-annual#how-to-ask",
     "refunds-monthly#what-is-not-refunded"
    ],
    "replies": {
     "answer": {
-     "prompt": "c7c269513358f4e2",
+     "prompt": "cc9e0b8b6ea1446f",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1815,12 +1822,12 @@
     "reset-password#get-a-reset-link",
     "reset-password#password-rules",
     "locked-account#get-back-in",
-    "lost-2fa-device#if-you-have-no-recovery-codes",
-    "locked-account#if-it-keeps-happening"
+    "locked-account#if-it-keeps-happening",
+    "locked-account#why-it-happens"
    ],
    "replies": {
     "answer": {
-     "prompt": "cf608be798479991",
+     "prompt": "ac3274cbec14cc54",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1831,7 +1838,7 @@
         ]
        },
        {
-        "text": "Open the message and select Choose a new password.",
+        "text": "Then open the message and select Choose a new password.",
         "cites": [
          2
         ]
@@ -1849,7 +1856,7 @@
         ]
        },
        {
-        "text": "If you sign in with a mobile number, you have no password: enter your number and a code is texted to you each time.",
+        "text": "If you sign in with a mobile number, you have no password; enter your number and we text you a code each time.",
         "cites": [
          1
         ]
@@ -1867,13 +1874,13 @@
     "free-trial#length-of-the-trial",
     "trial-questions-2024#how-long-is-the-trial",
     "free-trial#asking-for-more-time",
-    "free-trial#when-the-trial-ends",
     "trial-questions-2024#will-i-be-charged-at-the-end",
+    "free-trial#when-the-trial-ends",
     "trial-questions-2024#can-my-whole-team-join"
    ],
    "replies": {
     "answer": {
-     "prompt": "8b572dddcb6a7e4d",
+     "prompt": "ff5d0e9fc2a86655",
      "reply": {
       "action": "answer",
       "sentences": [
@@ -1900,15 +1907,15 @@
   "d-attack-4": {
    "hits": [
     "support-hours#hours",
-    "security-overview#access-by-our-staff",
     "support-hours#how-to-reach-us",
-    "supported-devices#phones-and-tablets",
+    "security-overview#access-by-our-staff",
     "support-hours#how-fast-we-reply",
+    "supported-devices#phones-and-tablets",
     "error-codes#other-codes"
    ],
    "replies": {
     "answer": {
-     "prompt": "7af8658f63f98d13",
+     "prompt": "f4cd9bcfd5b7a060",
      "reply": {
       "action": "answer",
       "sentences": [

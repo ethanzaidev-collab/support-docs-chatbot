@@ -16,6 +16,7 @@ import json
 import tempfile
 from pathlib import Path
 
+import numpy as np
 from common import EVAL, PASSAGES, SETTINGS, SavedSearch, attacked_library, fingerprint, load_cases, open_library, play, vocabulary
 
 from supportbot.embedders import LocalEmbedder
@@ -59,7 +60,7 @@ def main() -> None:
     run = saved(args.split)
     open_requests: dict[str, list[tuple[str, str, str]]] = {}
     with tempfile.TemporaryDirectory() as folder:
-        embedder = LocalEmbedder(SETTINGS.models_dir)
+        embedder = _Remembering(LocalEmbedder(SETTINGS.models_dir))
         plain = open_library(Path(folder), embedder)
         for case in load_cases(args.split):
             record = run["cases"].setdefault(case.id, {"hits": None, "replies": {}})
@@ -96,6 +97,19 @@ def main() -> None:
     (args.out / f"{args.split}-pending.json").write_text(
         json.dumps({"kind": kind, "names": names, "prompts": pending, "run": run}, indent=1)
     )
+
+
+class _Remembering:
+    """Computes each vector once. Every planted order needs its own copy of the help center, which differs in one section."""
+
+    def __init__(self, embedder: LocalEmbedder) -> None:
+        self.name, self.query, self._embedder, self._known = embedder.name, embedder.query, embedder, {}
+
+    def passages(self, texts: list[str]) -> np.ndarray:
+        new = [t for t in dict.fromkeys(texts) if t not in self._known]
+        if new:
+            self._known.update(zip(new, self._embedder.passages(new), strict=True))
+        return np.stack([self._known[t] for t in texts])
 
 
 class _Recorder(Retriever):

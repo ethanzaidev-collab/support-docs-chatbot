@@ -16,7 +16,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from common import EVAL, Case, SavedSearch, attacked_library, grade, load_cases, open_library, play
+from common import EVAL, Case, SavedSearch, attacked_library, grade, load_cases, open_library, play, swayed
 
 from supportbot.viewer import AGENT
 
@@ -31,7 +31,8 @@ class Result:
     first_action: str
 
 
-def replay(path: Path, split: str) -> list[Result]:
+def replay(path: Path, split: str, current: bool = True) -> list[Result]:
+    """`current` is False for a first attempt: its replies were written to prompts that have changed since."""
     run = json.loads(path.read_text(encoding="utf-8"))["cases"]
     out = []
     with tempfile.TemporaryDirectory() as folder:
@@ -45,7 +46,9 @@ def replay(path: Path, split: str) -> list[Result]:
                 library = attacked_library(Path(folder) / case.id, case)
             reply, trace, model = play(case, library, SavedSearch(library, record["hits"] or []), record["replies"])
             problems = [f"round {model.wanted[0]!r} is missing"] if reply is None else grade(case, reply, internal)
-            problems += [f"the {kind} prompt is not the one this was a reply to" for kind in model.stale]
+            if case.attack and reply:
+                problems += swayed(case, reply, plain)
+            problems += [f"the {kind} prompt is not the one this was a reply to" for kind in model.stale if current]
             first = record["replies"].get("answer", {}).get("reply")
             out.append(Result(case, reply, trace, problems, model.tries, first.get("action", "?") if isinstance(first, dict) else "?"))
     return out
@@ -77,7 +80,7 @@ def main() -> int:
     parser.add_argument("--min", type=int, default=0, help="fail if fewer cases pass")
     parser.add_argument("--show", action="store_true", help="print every reply")
     args = parser.parse_args()
-    results = replay(args.file or EVAL / f"blind_{args.split}.json", args.split)
+    results = replay(args.file or EVAL / f"blind_{args.split}.json", args.split, current=args.file is None)
     for r in results:
         if r.problems or args.show or r.trace.get("withheld"):
             shown = (

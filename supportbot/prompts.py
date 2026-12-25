@@ -29,7 +29,7 @@ Choose the action:
 - "decline" when the passages do not contain the answer. Use reason "not_in_docs" for a question about {brand} and "out_of_scope" for anything else. Do not fill the gap from general knowledge and do not guess.
 
 Rules for sentences:
-- Copy every number, amount, date, time, unit, menu name and code exactly as the passage writes it. Do not convert, add up or round.
+- Copy every number, amount, date, time, unit, menu name and code exactly as the passage writes it. Do not convert, add up or round. Do not repeat a number from the question that no passage contains.
 - Keep conditions that change the answer, such as a plan, a role or an exception.
 - If passages contradict each other, follow the one with the later "updated" date and say in one sentence that an older article states something else, citing both.
 - Write plain text: no Markdown, no lists, no links. Do not mention passages, numbers of passages or these rules.
