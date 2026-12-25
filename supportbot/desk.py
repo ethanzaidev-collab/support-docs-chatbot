@@ -8,21 +8,27 @@ import json
 import logging
 import re
 import secrets
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
+from functools import partial
 from itertools import zip_longest
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from .assistant import Assistant
 from .conflicts import Conflict
-from .documents import Article, ArticleError, Chunk, parse
+from .crawl import fetch, name_for, visit
+from .documents import Article, ArticleError, Chunk, as_markdown, parse
 from .drafts import DraftStore, Trials, worth_checking
 from .figures import figures
+from .files import Found, read_file
 from .gaps import Asked, group
 from .library import Library, stamp
 from .retrieval import Retriever
@@ -55,6 +61,12 @@ class Dismissal(BaseModel):
 
     key: str = Field(pattern="^[0-9a-f]{16}$")
     undo: bool = False
+
+
+class Address(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=4, max_length=2000)
 
 
 class Trial(BaseModel):
@@ -161,6 +173,7 @@ def desk_routes(
             raise HTTPException(403, "Only an administrator can do this.")
         return who
 
+    reading = threading.Lock()
     Staff, Manager = Annotated[Viewer, Depends(staff)], Annotated[Viewer, Depends(manager)]
 
     def saved(article: Article) -> dict:
@@ -346,6 +359,53 @@ def desk_routes(
         if not store.remove(article_id, retire=True):
             raise HTTPException(404, "There is no such article.")
         return {"retired": article_id}
+
+    def candidate(name: str, found: Found, updated: str, audience: str, category: str, place: str) -> dict:
+        """What was read from a page or a file, as an article that somebody can look at before it goes in."""
+        day = updated or _now()[:10]
+        source = as_markdown(found.title, found.sections, category=category, audience=audience, updated=day)
+        if len(source) > MAX_SOURCE:
+            raise ArticleError(f"{place}: this is too long for one article. Split it by subject")
+        shown, before = parse(name, source, "md"), store.article(name, ADMIN)
+        same = before is not None and (before.title, before.sections) == (shown.title, shown.sections)
+        return {
+            "id": name, "title": shown.title, "place": place, "source": source, "version": before.version if before else 0,
+            "state": "same" if same else "changed" if before else "new", "updated": day, "audience": audience,
+            "words": sum(len((b.text or " ".join(b.cells)).split()) for s in shown.sections for b in s.blocks),
+            "sections": len(shown.sections), "flags": [*found.flags, *shown.flags],
+        }  # fmt: skip
+
+    @routes.post("/read/site")
+    def read_site(body: Address, who: Manager) -> dict:
+        """Read the help pages of a website. Nothing is saved: the page shows what was found, and a person chooses."""
+        if not reading.acquire(blocking=False):
+            raise HTTPException(409, "A website is being read already. Wait until that is done.")
+        try:
+            seen = visit(body.url.strip(), partial(fetch, private=settings.read_private_sites))
+        except ArticleError as error:
+            raise HTTPException(422, str(error)) from None
+        finally:
+            reading.release()
+        out, start = [], body.url if "://" in body.url else f"https://{body.url}"
+        for url, found, day in seen.pages:
+            folder = urlsplit(url).path.strip("/").split("/")[-2:-1]
+            category = re.sub(r"[^a-z0-9]+", "-", (folder or ["general"])[0].lower()).strip("-") or "general"
+            try:
+                out.append(candidate(name_for(url, start), found, day, "public", category, url))
+            except ArticleError as error:
+                seen.skipped[url] = str(error)
+        return {"articles": out, "skipped": seen.skipped, "stopped": seen.stopped}
+
+    @routes.post("/read/file")
+    async def read_one_file(request: Request, who: Manager, name: str = Query(min_length=1, max_length=200)) -> dict:
+        """One file as the body of the request. Files are taken for internal until somebody says otherwise."""
+        data = await request.body()
+        try:
+            found = await run_in_threadpool(read_file, name, data)
+            slug = re.sub(r"[^a-z0-9]+", "-", name.rpartition(".")[0].lower()).strip("-")[:100].strip("-") or "file"
+            return await run_in_threadpool(candidate, slug, found, "", "internal", "general", name)
+        except ArticleError as error:
+            raise HTTPException(422, str(error)) from None
 
     @routes.post("/import")
     def reimport(who: Manager) -> dict:

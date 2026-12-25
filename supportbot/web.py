@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .assistant import MAX_QUESTION, Assistant, TooLong, UnknownConversation
 from .desk import desk_routes
 from .documents import Article
+from .files import MAX_FILE
 from .library import Library
 from .limits import Limiter, network
 from .screen import visible
@@ -40,15 +41,25 @@ FILES = {
 
 
 class BodyLimit:
-    """Refuses a request that is larger than anything this API takes, before it is read into memory."""
+    """Refuses a request that is larger than anything this API takes, before it is read into memory.
 
-    def __init__(self, app, customers: int = 16_000, staff: int = 1_500_000) -> None:
-        self.app, self.customers, self.staff = app, customers, staff
+    Only somebody with a token may send more than a question. Whether the token is enough for the route is
+    decided there; here it keeps strangers from filling the memory with files.
+    """
+
+    def __init__(self, app, tokens: list[str], customers: int = 16_000, staff: int = 1_500_000) -> None:
+        self.app, self.tokens, self.customers, self.staff = app, tokens, customers, staff
+
+    def _limit(self, scope) -> int:
+        path, given = scope["path"], dict(scope["headers"]).get(b"authorization", b"").partition(b" ")[2]
+        if not path.startswith("/api/desk/") or not any(hmac.compare_digest(given, t.encode()) for t in self.tokens):
+            return self.customers
+        return MAX_FILE if path == "/api/desk/read/file" else self.staff
 
     async def __call__(self, scope, receive, send) -> None:
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
             return await self.app(scope, receive, send)
-        limit = self.staff if scope["path"].startswith("/api/desk/") else self.customers
+        limit = self._limit(scope)
         parts, size, more = [], 0, True
         while more:
             message = await receive()
@@ -149,7 +160,7 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
 
     As = Annotated[Viewer, Depends(viewer)]
 
-    app.add_middleware(BodyLimit)
+    app.add_middleware(BodyLimit, tokens=[token for token, _ in tokens])
 
     @app.middleware("http")
     async def headers(request: Request, call_next) -> Response:

@@ -36,6 +36,7 @@ class Settings:
     ticket_webhook_secret: str = field(default="", repr=False)
     zendesk_subdomain: str = ""
     zendesk_token: str = field(default="", repr=False)
+    read_private_sites: bool = False
     embed_origins: tuple[str, ...] = ("http://127.0.0.1:8211", "http://localhost:8211")
     host: str = "127.0.0.1"
     port: int = 8210
@@ -83,6 +84,7 @@ def from_env() -> Settings:
         ticket_webhook_secret=text("TICKET_WEBHOOK_SECRET", ""),
         zendesk_subdomain=text("ZENDESK_SUBDOMAIN", "").lower(),
         zendesk_token=text("ZENDESK_TOKEN", ""),
+        read_private_sites=text("READ_PRIVATE_SITES", "off").lower() in ("on", "true", "yes", "1"),
         embed_origins=tuple(text("EMBED_ORIGINS", " ".join(base.embed_origins)).replace(",", " ").split()),
         host=text("HOST", base.host),
         port=int(text("PORT", str(base.port))),

@@ -98,7 +98,7 @@ def main() -> None:
         say("First start: downloading the search model (67 MB) from Hugging Face. Set EMBEDDER=none to skip it.")
     made_up = not settings.agent_token and not settings.admin_token and _only_here(settings.host)
     if made_up:  # a trial on one's own computer: tokens that end with this run
-        settings = replace(settings, agent_token=secrets.token_urlsafe(24), admin_token=secrets.token_urlsafe(24))
+        settings = replace(settings, agent_token=secrets.token_urlsafe(24), admin_token=secrets.token_urlsafe(24), read_private_sites=True)
     assistant, library = build(settings)
     report = library.import_folder(settings.articles_dir)
     say(f"Articles: {report.summary()}")

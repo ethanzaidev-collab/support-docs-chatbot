@@ -7,6 +7,7 @@ builds its own elements from these blocks.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -327,6 +328,51 @@ def parse(article_id: str, source: str, format: str) -> Article:
         sections=tuple(Section(h, _anchor(h or "top", used), tuple(b)) for h, b in sections if b),
         flags=tuple(flags),
     )
+
+
+_INLINE = re.compile(r"[\\`*<\[]|(?<![^\W_])_|_(?![^\W_])|&(?=#|\w+;)|#$")
+_LINE_START = re.compile(r"^(#|>|[-+=~](?=\s|[-+=~]|$)|:?-+:?\s*\||\d{1,9}(?=[.)](?:\s|$)))")
+
+
+def _written(text: str) -> str:
+    """Text as Markdown that reads as exactly this text."""
+    text = _INLINE.sub(lambda m: "&amp;" if m[0] == "&" else f"\\{m[0]}", " ".join(text.split()))
+    return _LINE_START.sub(lambda m: f"{m[1]}\\" if m[1].isdigit() else f"\\{m[1]}", text)
+
+
+def as_markdown(title: str, sections: list[tuple[str, list[Block]]], *, category: str, audience: str, updated: str) -> str:
+    """An article written out as a file of the help center, so that a person can read and change it before it goes in."""
+    out = [
+        "---",
+        f"title: {json.dumps(title, ensure_ascii=False)}",
+        f"category: {category}",
+        f"audience: {audience}",
+        f"updated: {updated}",
+        "---",
+    ]
+    for heading, blocks in sections:
+        if heading:
+            out += ["", f"## {_written(heading)}"]
+        before = ""
+        for block in blocks:
+            kind = "table" if block.kind in ("header", "row") else block.kind
+            if kind != before or kind == "paragraph" or block.kind == "header":
+                out.append("")
+                if block.kind == "row":  # Markdown knows no table without a head
+                    out += ["|" + " |" * len(block.cells), "|" + "---|" * len(block.cells)]
+            before = kind
+            if kind == "item":
+                out.append(f"- {_written(block.text)}")
+            elif kind == "step":
+                number, _, rest = block.text.partition(". ")
+                out.append(f"{number}. {_written(rest)}")
+            elif kind == "table":
+                out.append("| " + " | ".join(_written(c).replace("|", "\\|") for c in block.cells) + " |")
+                if block.kind == "header":
+                    out.append("|" + "---|" * len(block.cells))
+            else:
+                out.append(_written(block.text))
+    return "\n".join(out) + "\n"
 
 
 def chunks_of(article: Article) -> list[Chunk]:

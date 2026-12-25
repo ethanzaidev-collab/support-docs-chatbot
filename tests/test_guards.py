@@ -97,16 +97,24 @@ def test_changing_the_address_within_one_network_does_not_help(full_library, mak
 
 
 @pytest.fixture(scope="module")
-def client(full_library):
-    settings = Settings(rate_limit="off", daily_limit="off", admin_token="a" * 24)
+def client(full_library, tmp_path_factory):
+    settings = Settings(rate_limit="off", daily_limit="off", admin_token="a" * 24, articles_dir=tmp_path_factory.mktemp("none"))
     bot = Assistant(full_library.store, Retriever(full_library.store, None, VOCABULARY), OfflineLLM(VOCABULARY), "Rosterwren")
     return TestClient(create_app(bot, full_library, settings))
 
 
-@pytest.mark.parametrize("path, size, status", [("/api/chat", 15_900, 422), ("/api/chat", 16_100, 413), ("/api/desk/import", 1_600_000, 413),
-                                                ("/api/desk/import", 100_000, 401), ("/api/handoff", 20_000, 413), ("/nowhere", 20_000, 413)])  # fmt: skip
+@pytest.mark.parametrize("path, size, status", [("/api/chat", 15_900, 422), ("/api/chat", 16_100, 413), ("/api/desk/import", 15_900, 401),
+                                                ("/api/desk/import", 16_100, 413), ("/api/desk/read/file?name=a.pdf", 16_100, 413), ("/api/handoff", 20_000, 413), ("/nowhere", 20_000, 413)])  # fmt: skip
 def test_a_large_request_is_refused_unread(client, path, size, status):
     assert client.post(path, content=b"x" * size, headers={"Content-Type": "application/json"}).status_code == status
+
+
+@pytest.mark.parametrize("path, size, status", [("/api/desk/conflicts/dismiss", 1_400_000, 422), ("/api/desk/conflicts/dismiss", 1_600_000, 413),
+                                                ("/api/desk/read/file?name=a.txt", 1_600_000, 422), ("/api/desk/read/file?name=a.txt", 20_000_001, 413),
+                                                ("/api/chat", 16_100, 413)])  # fmt: skip
+def test_staff_may_send_more(client, path, size, status):
+    headers = {"Authorization": f"Bearer {'a' * 24}"}
+    assert client.post(path, content=b"x " * (size // 2) + b"x" * (size % 2), headers=headers).status_code == status
 
 
 def test_the_size_is_counted_when_nobody_announces_it(client):

@@ -4,6 +4,7 @@ pydantic>=2.8
 numpy>=2.1
 pyyaml>=6.0
 python-dotenv>=1.0
+pypdf>=6.0               # reads PDF files on the import page
 markdown-it-py>=3.0       # Markdown to HTML; the HTML reader in documents.py does the rest
 snowballstemmer>=2.2,<4   # "refunded" finds "refunds"
 fastembed>=0.8            # runs the local search model on the CPU; not needed with EMBEDDER=none
