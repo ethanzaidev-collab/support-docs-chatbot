@@ -1,0 +1,16 @@
+{
+ "what": "A second reader went through every sentence of the 131 answers of the test run, to find any that the passages do not support or that misleads. It saw the questions, the answers and the cited passages, and nothing else.",
+ "reader": "claude-opus-5-6, as five sub-agents of a Claude session, 2026-12-25. Another model than the one that wrote the answers (claude-sonnet-5-6), from the same company.",
+ "answers": 131,
+ "sentences": 347,
+ "problems": [],
+ "close_calls": [
+  "\"Team leads may give up to 30% off for one year\": the passage says \"for one year\" only about the 15% that agents may give, and then \"Team leads may give up to 30%\"."
+ ],
+ "control": {
+  "what": "The same task on 40 answers, 20 of them with one word made wrong by eval/review_control.py. The reader was not told.",
+  "made_wrong": 20,
+  "found": 20,
+  "other_reports": 0
+ }
+}

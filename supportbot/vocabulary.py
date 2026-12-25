@@ -41,7 +41,7 @@ class Vocabulary:
                 cased = bool(re.search(r"[A-Z]", name))
                 spellings = [name] if cased else {name, *alike.get(name.lower(), [])}  # "a month" says monthly too
                 either = "|".join(re.escape(s) for s in sorted(spellings, key=len, reverse=True))
-                patterns.append((name, re.compile(rf"\b(?:{either})\b", 0 if cased else re.I)))
+                patterns.append((name, re.compile(rf"\b(?:{either})(?:s|['\u2019]s)?\b", 0 if cased else re.I)))
             self._different.append(patterns)
 
     @classmethod
@@ -84,10 +84,10 @@ class Vocabulary:
         """The words of a text, with phrases that mean the same reduced to one mark. For comparing texts."""
         return {f"={group}" if group is not None else phrase[0] for phrase, group in self._read(terms(text))}
 
+    def named(self, text: str) -> list[set[str]]:
+        """For each group of names that exclude each other, the ones that a text contains."""
+        return [{name for name, pattern in group if pattern.search(text)} for group in self._different]
+
     def exclusive(self, a: str, b: str) -> bool:
         """Whether two texts are about different members of one group, such as monthly and annual."""
-        for group in self._different:
-            in_a, in_b = ({name for name, pattern in group if pattern.search(t)} for t in (a, b))
-            if in_a and in_b and not in_a & in_b:
-                return True
-        return False
+        return any(x and y and not x & y for x, y in zip(self.named(a), self.named(b), strict=True))

@@ -44,6 +44,11 @@ jobs:
         run: python scripts/build_help_center.py --check
       - name: Tests on SQLite and on PostgreSQL with pgvector
         run: python -m pytest -q
+      - name: Replay the evaluation from the saved replies
+        run: |
+          python eval/replay_eval.py dev --min 55
+          python eval/replay_eval.py test --min 164
+          python eval/retrieval_eval.py test --mode keyword --min-found 0.94
 
   widget:
     runs-on: ubuntu-latest
@@ -77,6 +82,8 @@ jobs:
       - run: playwright install --with-deps chromium
       - name: Play the demo story in a browser
         run: python tests/browser_story.py --shots shots
+      - name: Ask the browser which text is hidden
+        run: python tests/browser_hidden.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

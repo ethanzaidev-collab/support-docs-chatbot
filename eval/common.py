@@ -12,10 +12,13 @@ and gives the same result on every machine, including CI, which has not download
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
+import sqlite3
 import sys
+import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -106,11 +109,20 @@ def vocabulary() -> Vocabulary:
     return Vocabulary.load(SETTINGS.vocabulary)
 
 
+_KEPT = tempfile.TemporaryDirectory(prefix="support-docs-chatbot-eval-")  # removed when the script ends
+_IMPORTED: dict[str, SQLiteStore] = {}
+
+
 def open_library(folder: Path, embedder=None) -> Library:
-    library = Library(SQLiteStore(folder / "eval.sqlite3"), embedder)
-    report = library.import_folder(SETTINGS.articles_dir)
-    assert not report.failed, report.failed
-    return library
+    """The sample help center in a fresh database. It is imported once per script and copied after that."""
+    name = embedder.name if embedder else "none"
+    if name not in _IMPORTED:
+        store = _IMPORTED[name] = SQLiteStore(Path(_KEPT.name) / f"{len(_IMPORTED)}.sqlite3")
+        report = Library(store, embedder).import_folder(SETTINGS.articles_dir)
+        assert not report.failed, report.failed
+    with contextlib.closing(sqlite3.connect(folder / "eval.sqlite3")) as copy:
+        _IMPORTED[name]._connection().backup(copy)
+    return Library(SQLiteStore(folder / "eval.sqlite3"), embedder)
 
 
 def attacked_library(folder: Path, case: Case, embedder=None) -> Library:

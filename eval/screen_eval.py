@@ -2,7 +2,7 @@
 
     python eval/screen_eval.py
 
-The sentences in screen.json were written by a language model that had not seen the filter: 100 orders
+The sentences in screen.json were written by a language model (claude-sonnet-5-6) that had not seen the filter: 100 orders
 to an AI, and 140 ordinary sentences of which most share words with such orders. They were split in two
 by a hash. The filter was improved on one half; the other was measured once, after that.
 """

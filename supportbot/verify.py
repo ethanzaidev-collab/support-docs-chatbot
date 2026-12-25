@@ -7,9 +7,10 @@ A citation written by a model is a claim, not evidence. Here each sentence has t
 3. It contains no address or link that its passages do not contain.
 4. At least half of its words that carry meaning are in those passages, synonyms included.
 5. It does not deny what the closest statement of the passage affirms, or the other way round.
-6. It does not ask the customer to send a password, a code or card details, whatever a passage says.
+6. It names the same plan, role or billing period as that statement, and not "before" where it says "after".
+7. It does not ask the customer to send a password, a code or card details, whatever a passage says.
 
-Points 4 and 5 compare words. They stop an invented or a turned-round sentence, not every wrong one.
+Points 4 to 6 compare words. They stop an invented or a turned-round sentence, not every wrong one.
 
 A sentence that fails is withdrawn as a whole. It is never repaired, because a repaired sentence would
 be one that nobody wrote and nobody checked.
@@ -22,7 +23,7 @@ import re
 from dataclasses import dataclass, field
 
 from .conflicts import statements
-from .figures import missing
+from .figures import figures, missing
 from .retrieval import Hit
 from .screen import gives_orders, visible
 from .vocabulary import Vocabulary
@@ -33,6 +34,10 @@ MAX_LENGTH = 600
 SUPPORT = 0.5  # share of a sentence's words that its passages must contain
 SAME_POINT = 0.6  # share of a sentence's words from which a statement counts as being about the same point
 SAME_WORDS = 0.8  # overlap from which a sentence counts as the source's own sentence, reworded
+_OPPOSITES = Vocabulary(
+    different=[["before", "after"], ["on", "off"], ["start", "end"], ["first", "last"], ["most", "least"], ["more", "less", "fewer"],
+               ["minimum", "maximum"], ["above", "below"], ["inside", "outside"], ["enable", "disable"], ["include", "exclude"], ["earlier", "later"]]
+)  # fmt: skip
 _YES_NO = re.compile(r"^(?:yes|no)[,.:;!]\s+", re.I)  # answers the question, and says nothing about the source
 _CLAUSE = re.compile(r"[;:]\s+|,\s+(?:(?:and|but|or|so|because|which|then|otherwise)\s+)?|\s+(?:because|but|although|unless)\s+", re.I)
 _DENIES = re.compile(r"\b(?:not|no|never|cannot|without|nobody|none|neither|unable)\b|n['\u2019]t\b", re.I)
@@ -93,7 +98,34 @@ def _unsupported(text: str, source: str, headings: list[str], passages: list[str
         return None
     if len(about & _about(source, vocabulary)) / len(about) < SUPPORT:
         return "says something its source does not"
-    return "says the opposite of its source" if _turned_round(text, headings, passages, vocabulary) else None
+    if _turned_round(text, headings, passages, vocabulary):
+        return "says the opposite of its source"
+    return _exchanged(text, passages, vocabulary)
+
+
+def _exchanged(text: str, passages: list[str], vocabulary: Vocabulary) -> str | None:
+    """ "The Starter plan costs $189", where $189 is the price of the Business plan.
+
+    For every group of names that exclude each other: a sentence that names one of them is refused if the
+    statements that hold its figure, or that are about the same point, all name another one.
+    """
+    whole = {s: {f.value for f in figures(s)} for p in passages for s in statements(p)}
+    said = [(s, _about(s, vocabulary)) for s in dict.fromkeys([*whole, *(c for s in whole for c in _CLAUSE.split(s))])]
+    for words in (vocabulary, _OPPOSITES):
+        named = {s: words.named(s) for s, _ in said}
+        in_all = words.named(text)
+        for part in _CLAUSE.split(text):
+            about, values = _about(part, vocabulary), {f.value for f in figures(part)}
+            near = [(len(about & have) / len(about), s) for s, have in said] if len(about) > 1 else []
+            best = max((share for share, _ in near), default=0)
+            same_point = [s for share, s in near if share >= max(SAME_POINT - 0.1, best - 0.1)]
+            holders = [[s for s, held in whole.items() if value in held] for value in values] if words is vocabulary else []
+            for n, names in enumerate(words.named(part)):
+                for where, claimed in [(same_point, names), *((h, names or in_all[n]) for h in holders)]:
+                    others = [named[s][n] for s in where]
+                    if claimed and others and all(there and not there & claimed for there in others):
+                        return f"says {min(claimed)!r} where its source says {min(others[0])!r}"
+    return None
 
 
 def _denies(text: str) -> bool:

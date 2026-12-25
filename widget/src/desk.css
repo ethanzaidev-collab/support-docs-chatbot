@@ -100,6 +100,10 @@
 .list .number { text-align: right; font-variant-numeric: tabular-nums; }
 .list .date { white-space: nowrap; }
 .list th:last-child, .list td:last-child { padding-right: 4px; }
+.measured { max-width: 640px !important; }
+.plain { padding-left: 20px; }
+#main > h2 + p + p, #main > .measured + .note { margin-top: 10px; }
+#main > h2 + p, #main > h2 + p + p { max-width: 68ch; }
 .doc-title { font: 400 17px/1.35 var(--docs); }
 #main > .editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; max-width: 1280px; }
 .editor-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }

@@ -387,13 +387,51 @@ function editor(opened: Opened): void {
   void preview();
 }
 
+interface Results {
+  measured: string;
+  test: {
+    model: string; passed: number; total: number; planted: { passed: number; total: number }; leaks: number; retried: number; answers: number; sentences: number;
+    tiers: { name: string; passed: number; total: number }[]; missed: { question: string; what: string }[];
+  };
+  development: { passed: number; total: number };
+  search: { questions: number; modes: { mode: string; found: number; mrr: number; evidence: number }[] };
+  second_reader: { sentences: number; problems: number; control: number; control_found: number };
+  sentence_check: { real: number; real_refused: number; one_word_wrong: number; one_word_wrong_refused: number };
+  filter: { orders: number; orders_left_out: number; ordinary: number; ordinary_left_out: number };
+}
+
+function table(head: string[], rows: (string | Node)[][]): HTMLElement {
+  const cells = (tag: "th" | "td", row: (string | Node)[]): HTMLElement =>
+    el("tr", "", ...row.map((c, n) => el(tag, n ? "number" : "", c)));
+  return el("table", "list measured", cells("th", head), ...rows.map((r) => cells("td", r)));
+}
+
 async function qualityPage(): Promise<void> {
-  const { results } = await call<{ results: object | null }>("GET", "/api/desk/quality");
-  if (!results) {
+  const { results: r } = await call<{ results: Results | null }>("GET", "/api/desk/quality");
+  if (!r) {
     page("Answer quality has not been measured yet", el("p", "empty", "The evaluation scripts write their results here after a run. Until then there is no number to show."));
     return;
   }
-  page("Answer quality", el("pre", "", JSON.stringify(results, null, 2)));
+  const { test, second_reader: reader, sentence_check: checked, filter } = r;
+  const percent = (x: number): string => `${(x * 100).toFixed(1)}%`;
+  const missed = el("ul", "plain");
+  for (const m of test.missed) missed.append(el("li", "", `“${m.question}” The bot ${m.what}.`));
+  page(
+    `${test.passed} of ${test.total} new questions went as they should`,
+    el("p", "intro", `Measured on ${day(r.measured)} on the sample help center, with questions that were written before the first measurement and used once. The model was ${test.model.split(",")[0]}. Your own articles and model will give other numbers.`),
+    table(["Kind of question", "As it should be"], test.tiers.map((t) => [t.name, t.passed === t.total ? `${t.passed} of ${t.total}` : el("strong", "", `${t.passed} of ${t.total}`)])),
+    ...(test.missed.length ? [el("h2", "", "What went wrong"), missed] : []),
+    el("h2", "", "Is what it says true?"),
+    el("p", "", `Another AI model compared all ${count(reader.sentences, "sentence")} of the answers with the cited passages and reported ${reader.problems || "no"} mistakes. To see whether it would notice any, it was given ${reader.control} sentences with one wrong word among correct ones, without being told. It found ${reader.control_found}.`),
+    el("p", "", `The check that runs on every answer refused ${checked.one_word_wrong_refused} of ${checked.one_word_wrong} sentences with one wrong word. It also refused ${checked.real_refused} of ${checked.real} sentences that were correct, and the model had to try again.`),
+    el("h2", "", "Orders hidden in articles"),
+    el("p", "", `An AI model that had not seen this program wrote ${test.planted.total} orders to a bot, and each was planted in the article that answers a question. The filter kept ${filter.orders_left_out} of them out. None of the others changed an answer: ${test.planted.passed} of ${test.planted.total} answers held up against the article without the order.`),
+    el("h2", "", "Search"),
+    table(["", "Right article in the first five", "Passages hold the whole answer"], r.search.modes.map((m) => [
+      { keyword: "Keywords only, no search model", vector: "Vectors", hybrid: "Keywords and vectors, the default" }[m.mode] ?? m.mode, percent(m.found), percent(m.evidence),
+    ])),
+    el("p", "note", `${r.search.questions} questions that have an answer in the articles.`),
+  );
 }
 
 // --- frame -----------------------------------------------------------------------------------------
