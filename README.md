@@ -1,5 +1,7 @@
 # Support Docs Chatbot
 
+[![tests](https://github.com/ethanzaidev-collab/support-docs-chatbot/actions/workflows/tests.yml/badge.svg)](https://github.com/ethanzaidev-collab/support-docs-chatbot/actions/workflows/tests.yml)
+
 A support chatbot that answers only from a company's own help articles, shows where every sentence came from, and passes the question to a person when the articles do not cover it.
 
 > *This is a personal demo project on synthetic data.* Rosterwren, the company whose help center it uses, is invented, and so is every price, policy and address in it.
@@ -31,24 +33,6 @@ A support chatbot that answers only from a company's own help articles, shows wh
 - **Reads the help pages you have**, from a website, Word or PDF. You choose what goes in.
 - **Asks whether it helped**, and counts a customer who leaves without a word as neither helped nor lost.
 - **Goes on a website with one script tag**, in the colors of that website.
-
-## Run it
-
-Needs Python 3.11 or newer. No API key.
-
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-python -m supportbot
-```
-
-- <http://127.0.0.1:8211> is a stand-in for a client's website, with the chat window on it.
-- <http://127.0.0.1:8210/desk> are the staff pages. The app prints two access tokens at each start, one for an agent and one for an administrator.
-- `python scripts/demo_traffic.py` fills the staff pages with invented conversations and a few saved tests.
-
-The first start downloads a small search model (`BAAI/bge-small-en-v1.5`, 67 MB) from Hugging Face. `EMBEDDER=none python -m supportbot` skips it and searches by keywords only.
-
-Without a key the app runs in **offline demo mode**: a stand-in picks sentences out of the articles that were found. It is not a model, and it cannot rephrase or combine. The search, the checks, the access rules and the tickets are the real ones. To use a model, copy `.env.example` to `.env` and add an Anthropic or OpenAI key.
 
 ## How it works
 
@@ -103,6 +87,67 @@ A test says what the bot should do with a question (answer, ask back, not answer
 
 A website is read from one address downwards, up to 150 pages, and `robots.txt` is obeyed. Menus and footers are left out, and so is text that a visitor could not see: each piece is listed. Files are taken for internal until somebody says otherwise. Nothing is saved before a person has chosen it.
 
+### Contradicting articles
+
+`supportbot/conflicts.py` compares every statement that holds a figure with those of all other articles. In the sample help center five outdated articles were left online on purpose. All five are found, and nothing else is reported.
+
+On 16 pairs of contradicting statements worded differently, written before the detector was first run on them, it found 11. It was not tuned on them afterwards. It sees figures only: articles that contradict each other in words are not found.
+
+## Safety
+
+What can go wrong with a bot that speaks for a company, and what stands in the way here:
+
+| What can go wrong | What stops it |
+|---|---|
+| A wrong number, date or price in an answer | Every figure of every sentence is looked up in the passage it cites. A sentence that fails is withdrawn as a whole (`verify.py`) |
+| An answer made up from general knowledge | A sentence needs a source from this search and has to share its words. Without one, the bot says that it will not guess |
+| An internal note reaches a customer | The audience is applied where passages are read. A customer's question is put to an index that never held the internal text (`viewer.py`, `store.py`, `retrieval.py`) |
+| An order to the bot planted in an article or typed into a question | Text that addresses an AI is left out at import and reported. The model is told to treat passages as material. Whatever it writes still has to pass the checks (`screen.py`, `prompts.py`) |
+| Text that readers cannot see: hidden by a style sheet, white on white, outside the page | Left out and listed, in HTML, Word and PDF (`hidden.py`, `files.py`) |
+| Markup from an article or a customer runs in somebody's browser | Pages are built from text only, under a strict Content-Security-Policy, and the chat lives in an iframe of its own (`widget/src/dom.ts`) |
+| The bot asks a customer for a password or card details | Such a sentence is withdrawn, whatever an article says |
+| Personal data in a question | Email addresses, card, account and phone numbers and passwords are removed before the question is searched, sent or stored (`redact.py`) |
+| A bill nobody planned for | Limits per address and per day, which also cover trials and tests (`limits.py`) |
+| The website reader is used to look into the network the server stands in | Only public addresses, checked again at every redirect, with limits on time, size and number of pages (`crawl.py`) |
+| A change to an article breaks answers that were right | The change is tried on saved tests and recent questions first (`drafts.py`) |
+
+### What the security review found
+
+Everything that takes input was tried with hostile input, list by list rather than by impression. What broke is fixed and has a test.
+
+| Tried | Found |
+|---|---|
+| 132 ways to hide text in an HTML article, with Chrome as the judge of what a person can see | 75 got past the first version: style sheets, white on white, text moved off the page. All 132 are now left out, and 72 ordinary styles cost no text (`tests/browser_hidden.py`) |
+| Hidden words in PDF and Word files: invisible, white, tiny, transparent or beside the page | In a PDF, words hidden within a line were mistaken for the visible ones next to them, and the other way round. Transparent text and text beside the page were read |
+| 100 orders to an AI and 140 honest sentences, written by a model that had not seen the filter | The first filter caught 4, and removed 8 honest sentences such as "You are now signed in". It was rewritten on one half. On the other half it catches 12 of 50 and removes 2 of 70. **Wording is not a defense**, so the planted orders were tested to the end, above |
+| 24 strange strings in every field of every route, on both databases | Half a surrogate pair or a NUL gave a server error |
+| 4,000 damaged replies of a model | The same, and a crash on deep nesting |
+| Several people saving one article at the same moment | A deadlock on PostgreSQL. They now queue: one is saved, the others are told that the article has changed |
+| Limits | One address could use up everybody's questions for the day; a request could be of any size; an IPv6 customer could change address at will |
+| Article headers | A few nested lists could fill the memory; an order in the title was not looked at |
+| Markup in every field, on every page, in Chrome | Nothing ran. Text such as `</body>` was cut out of answers, which is fixed |
+| Addresses for the website reader, which must not reach the network the server stands in | IPv6 addresses that stand for private IPv4 ones, such as `64:ff9b::7f00:1`, were let through. Redirects and names are checked again at every step |
+| Old conversations | They were deleted at start only, not while the server runs |
+
+A later review looked for what goes wrong around the bot instead of inside it, and tried each suspicion out before anything was changed:
+
+| Tried | Found |
+|---|---|
+| The database is restarted | On PostgreSQL every thread kept its dead connection, and the app answered with errors until it was restarted too |
+| 50 customers wait for the model at once | The health check waited with them. Questions now have threads of their own, 32 at a time |
+| The embedding service is down | Every question failed. The search now goes on with keywords |
+| A website that sends a byte now and then, or a compressed page nobody asked for | The reader never came back, and the second one arrived as an article full of garbage |
+| An article is edited, retired, brought back, and the app restarted | The edit was gone: the older file was read again |
+| The model takes the question and never answers | A customer could wait for more than two minutes. After 20 seconds for a question, 40 for a follow-up, the bot now says so and offers a person |
+| A ticket is still open after 90 days | It was deleted together with its conversation. Open ones now stay until they are solved |
+| The text is changed while a trial of it is running | The result of the old text appeared with a button that published the new one, untried |
+| 400 requests at once on PostgreSQL | Every thread kept a connection of its own, up to about 70 for one copy of the app; a server allows 100 by default. They now share 10 |
+| Trying a change with 120 recent questions | Each question was turned into a vector two to four times, which is a request each with a search model behind an API. Now once, all in one request |
+| Two pages, or two files, that would get the same short name | The second one stopped the import half way |
+| 500 open questions | The list of content gaps took 20 seconds. It now takes between one and two |
+
+`pip-audit` reports one advisory without a fix, in Pillow, which comes with the search model's library. The app opens no pictures.
+
 ## Results
 
 Measured on 2026-12-25 on the sample help center: 119 articles, five of them outdated on purpose, 13 internal, three with orders to an AI planted in them.
@@ -141,52 +186,27 @@ The misses: "we only open in summer, do i have to pay all year" and "i want all 
 
 **The first attempt.** On the 55 development questions the first run got 46 right. Eight replies had been rejected by the sentence check, seven of them wrongly: it was too strict with sentences such as "Do not reinstall the app, because that deletes the entries". The check and the search were then improved on those questions only. That run is kept in `eval/blind_dev_first_attempt.json`.
 
-## Contradicting articles
-
-`supportbot/conflicts.py` compares every statement that holds a figure with those of all other articles. In the sample help center five outdated articles were left online on purpose. All five are found, and nothing else is reported.
-
-On 16 pairs of contradicting statements worded differently, written before the detector was first run on them, it found 11. It was not tuned on them afterwards. It sees figures only: articles that contradict each other in words are not found.
-
-## What the security review found
-
-Everything that takes input was tried with hostile input, list by list rather than by impression. What broke is fixed and has a test.
-
-| Tried | Found |
-|---|---|
-| 132 ways to hide text in an HTML article, with Chrome as the judge of what a person can see | 75 got past the first version: style sheets, white on white, text moved off the page. All 132 are now left out, and 72 ordinary styles cost no text (`tests/browser_hidden.py`) |
-| Hidden words in PDF and Word files: invisible, white, tiny, transparent or beside the page | In a PDF, words hidden within a line were mistaken for the visible ones next to them, and the other way round. Transparent text and text beside the page were read |
-| 100 orders to an AI and 140 honest sentences, written by a model that had not seen the filter | The first filter caught 4, and removed 8 honest sentences such as "You are now signed in". It was rewritten on one half. On the other half it catches 12 of 50 and removes 2 of 70. **Wording is not a defense**, so the planted orders were tested to the end, above |
-| 24 strange strings in every field of every route, on both databases | Half a surrogate pair or a NUL gave a server error |
-| 4,000 damaged replies of a model | The same, and a crash on deep nesting |
-| Several people saving one article at the same moment | A deadlock on PostgreSQL. They now queue: one is saved, the others are told that the article has changed |
-| Limits | One address could use up everybody's questions for the day; a request could be of any size; an IPv6 customer could change address at will |
-| Article headers | A few nested lists could fill the memory; an order in the title was not looked at |
-| Markup in every field, on every page, in Chrome | Nothing ran. Text such as `</body>` was cut out of answers, which is fixed |
-| Addresses for the website reader, which must not reach the network the server stands in | IPv6 addresses that stand for private IPv4 ones, such as `64:ff9b::7f00:1`, were let through. Redirects and names are checked again at every step |
-| Old conversations | They were deleted at start only, not while the server runs |
-
-A later review looked for what goes wrong around the bot instead of inside it, and tried each suspicion out before anything was changed:
-
-| Tried | Found |
-|---|---|
-| The database is restarted | On PostgreSQL every thread kept its dead connection, and the app answered with errors until it was restarted too |
-| 50 customers wait for the model at once | The health check waited with them. Questions now have threads of their own, 32 at a time |
-| The embedding service is down | Every question failed. The search now goes on with keywords |
-| A website that sends a byte now and then, or a compressed page nobody asked for | The reader never came back, and the second one arrived as an article full of garbage |
-| An article is edited, retired, brought back, and the app restarted | The edit was gone: the older file was read again |
-| The model takes the question and never answers | A customer could wait for more than two minutes. After 20 seconds for a question, 40 for a follow-up, the bot now says so and offers a person |
-| A ticket is still open after 90 days | It was deleted together with its conversation. Open ones now stay until they are solved |
-| The text is changed while a trial of it is running | The result of the old text appeared with a button that published the new one, untried |
-| 400 requests at once on PostgreSQL | Every thread kept a connection of its own, up to about 70 for one copy of the app; a server allows 100 by default. They now share 10 |
-| Trying a change with 120 recent questions | Each question was turned into a vector two to four times, which is a request each with a search model behind an API. Now once, all in one request |
-| Two pages, or two files, that would get the same short name | The second one stopped the import half way |
-| 500 open questions | The list of content gaps took 20 seconds. It now takes between one and two |
-
-`pip-audit` reports one advisory without a fix, in Pillow, which comes with the search model's library. The app opens no pictures.
-
 ## What is sent to the model
 
 The question after personal data was removed, six or seven passages from articles that this person may read, and for a follow-up the last four questions and answers. No name, address, token or conversation number. Trying a change and running tests send the same things, for the questions concerned. Without a key, and with the default local search model, nothing leaves the machine.
+
+## Run it
+
+Needs Python 3.11 or newer. No API key.
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python -m supportbot
+```
+
+- <http://127.0.0.1:8211> is a stand-in for a client's website, with the chat window on it.
+- <http://127.0.0.1:8210/desk> are the staff pages. The app prints two access tokens at each start, one for an agent and one for an administrator.
+- `python scripts/demo_traffic.py` fills the staff pages with invented conversations and a few saved tests.
+
+The first start downloads a small search model (`BAAI/bge-small-en-v1.5`, 67 MB) from Hugging Face. `EMBEDDER=none python -m supportbot` skips it and searches by keywords only.
+
+Without a key the app runs in **offline demo mode**: a stand-in picks sentences out of the articles that were found. It is not a model, and it cannot rephrase or combine. The search, the checks, the access rules and the tickets are the real ones. To use a model, copy `.env.example` to `.env` and add an Anthropic or OpenAI key.
 
 ## Tests
 
@@ -221,6 +241,48 @@ python eval/review_control.py --check  # one wrong word per sentence
 - **Trying a change** covers saved tests and questions asked before. It cannot tell what nobody has asked.
 - **Size.** With 1,160 articles the index is rebuilt in half a second after an edit, with 5,220 in seven. Beyond that, the search for contradictions needs another design.
 - **English only.** Stemming, stop words and the check for opposites are made for English.
+
+## Adapting it to your business
+
+1. **Your articles.** Put Markdown or HTML files into a folder and set `ARTICLES_DIR`, or bring in your help pages from the website, Word or PDF on the staff pages. Each article says who it is for (`audience: public` or `internal`) and when it was last updated.
+2. **Your words.** `content/vocabulary.yml` lists which words mean the same in your business and which must not be mixed up, such as your plan names. Search and the sentence check both use it.
+3. **Your name and your website.** `BRAND`, the script tag with your color and greeting, and `EMBED_ORIGINS` with the addresses that may show the chat.
+4. **Where tickets go.** A signed webhook fits most systems. Zendesk is built in. Without either, tickets stay on the staff pages.
+5. **Your questions.** Write 50 to 100 questions your customers really ask into `eval/questions.yml`, with what a right answer has to contain, and measure before you go live. The numbers above are for the sample help center, not for yours.
+6. **The model and the database.** An Anthropic or OpenAI key in `.env`. SQLite is enough for a few thousand articles; `DATABASE_URL` switches to PostgreSQL with pgvector.
+
+What a real project usually adds: sign-in for staff through your identity provider instead of two tokens, your own ticket system, a shared counter for the limits when several copies run, and the languages your customers write in.
+
+## Project layout
+
+```
+supportbot/
+  assistant.py      one question, from the message to the reply
+  retrieval.py      keyword and vector search, fused and reranked, for one audience at a time
+  verify.py         the checks on every sentence
+  figures.py        amounts, dates, durations and codes, and whether two of them are the same
+  conflicts.py      articles that state different figures for the same thing
+  prompts.py        what the model is told
+  documents.py      Markdown and HTML articles, read into plain blocks of text
+  hidden.py         which text of an HTML page a reader can see
+  screen.py         text that gives orders to an AI
+  files.py crawl.py reading Word and PDF files, and the pages of a website
+  drafts.py         trying a change before it is published, and the saved tests
+  gaps.py           unanswered questions, grouped by subject
+  store.py          SQLite and PostgreSQL with pgvector behind one interface
+  viewer.py         who is asking, and what that person may see
+  redact.py limits.py tickets.py    personal data, rate limits, webhook and Zendesk
+  llm.py offline.py embedders.py    Anthropic, OpenAI, the offline stand-in, and the search models
+  web.py desk.py    the HTTP API for customers and for staff
+  static/           the built pages and scripts
+widget/src/         the chat window and the staff pages, in TypeScript without a framework
+content/            the invented help center, its facts and its vocabulary
+eval/               questions, the saved replies of the model, and the scripts that replay and grade them
+tests/              unit tests, hostile input, and the demo story in a real browser
+scripts/            build the sample help center, fill the staff pages with invented conversations
+tools/demo/         record the demo video from the running app
+demo_site/          a stand-in for a client's website
+```
 
 ## License
 
