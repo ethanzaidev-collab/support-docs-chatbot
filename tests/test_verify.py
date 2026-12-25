@@ -141,7 +141,7 @@ def test_statements_with_a_foreign_source_are_refused(every_statement):
 
 
 def test_statements_turned_into_their_opposite_are_refused(every_statement):
-    """222 of 232. What gets through is mostly a double negative, where "nobody can" became "nobody cannot"."""
+    """229 of 232. The three that get through deny a side remark, or have a passage that also says the opposite."""
 
     def opposite(text: str) -> str:
         if re.search(r"\b(not|cannot|never|no|nobody|without)\b|n't", text):
@@ -149,4 +149,41 @@ def test_statements_turned_into_their_opposite_are_refused(every_statement):
         return re.sub(r"\b(can|is|are|will|has|must|may)\b", r"\1 not", text, count=1)
 
     turned = [(opposite(s), h) for s, h in every_statement if opposite(s) != s]
-    assert len(turned) == 232 and _refused(turned) >= 220
+    assert len(turned) == 232 and _refused(turned) >= 229
+
+
+# Sentences of the kind a model really wrote in the first evaluation run. The check refused all of them then.
+@pytest.mark.parametrize(
+    "text, heading, passage",
+    [
+        ("No, pausing is only possible on monthly billing.", "Start a pause", "Open Settings. Pausing is only possible on monthly billing."),
+        ("Yes, you can clock in without a connection, and the app sends the time later.", "On a phone",
+         "You can clock in and out without a connection. The app stores the time and sends it later."),
+        ("The allowance starts again each billing period, and unused texts do not carry over.", "What is included",
+         "The allowance starts again on the first day of each billing period. Unused texts do not carry over."),
+        ("If you sign in with a mobile number, you have no password: enter your number and we text you a code.",
+         "If you sign in with a mobile number", "You have no password. Enter your number and we text you a code each time."),
+        ("Do not reinstall the app while entries are waiting, because that deletes them.", "Do not reinstall",
+         "Reinstalling the app while entries are waiting deletes them."),
+        ("You can go back to monthly billing when the annual period ends, but not in the middle of the year.", "Going back to monthly",
+         "You can go back to monthly billing when the annual period ends. The change cannot be made in the middle of the year."),
+    ],
+)  # fmt: skip
+def test_a_reworded_sentence_that_mixes_yes_and_no_passes(text, heading, passage):
+    assert problem(text, [1], [hit(passage, heading=heading)], VOCABULARY) is None
+
+
+@pytest.mark.parametrize(
+    "text, heading, passage",
+    [
+        ("This can be undone.", "Delete sooner", "The owner can ask for deletion. This cannot be undone."),
+        ("The allowance starts again each month, and unused texts carry over.", "Texts",
+         "The allowance starts again each month. Unused texts do not carry over."),
+        ("Yes, refunds are possible after 14 days.", "Refunds", "Refunds are not possible after 14 days."),
+        ("You can reinstall the app while entries are waiting.", "Kiosk", "You cannot reinstall the app while entries are waiting."),
+        ("You can sign in without a code.", "Sign in", "You cannot sign in without a code."),
+        ("If it has not expired, send the invitation again.", "Invitations", "If it has expired, send the invitation again."),
+    ],
+)  # fmt: skip
+def test_a_sentence_turned_round_in_one_part_is_refused(text, heading, passage):
+    assert "opposite" in (problem(text, [1], [hit(passage, heading=heading)], VOCABULARY) or "")

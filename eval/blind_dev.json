@@ -1,0 +1,1937 @@
+{
+ "split": "dev",
+ "cases": {
+  "d-direct-1": {
+   "hits": [
+    "copy-a-week#copy-a-week",
+    "moving-from-spreadsheets#bring-your-people-first",
+    "schedule-not-visible#check-the-week",
+    "publish-schedule#take-back-a-published-week",
+    "first-schedule#add-shifts",
+    "schedule-history#how-far-back-you-can-go"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "2ec482ad901cfc10",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Open the week you want to copy, which here is last week, and select Tools > Copy week.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Then choose this week as the target week and select Copy.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "The copy is a draft.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "People who are on time off that week are left out, and their shifts are added as open shifts.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-direct-2": {
+   "hits": [
+    "invoices-and-receipts#download-an-invoice",
+    "billing-admins#what-a-billing-admin-can-do",
+    "invoices-and-receipts#send-invoices-to-your-accountant",
+    "invoices-and-receipts#correct-the-company-name-or-address",
+    "export-your-data#create-an-export",
+    "payment-methods#bank-transfer-and-invoices"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "131144314a42578a",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Open Settings > Billing > Payment history and select Download next to a charge.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Each invoice is a PDF.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-direct-3": {
+   "hits": [
+    "publish-schedule#take-back-a-published-week",
+    "first-schedule#draft-and-published",
+    "tips-for-new-managers#start-small",
+    "tips-for-new-managers#agree-on-a-deadline",
+    "overtime-alerts#where-the-warning-appears",
+    "publish-schedule#change-a-published-schedule"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "2b1a6933001a4a70",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Select Tools > Unpublish week.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "The shifts become drafts again and disappear from the app.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "No notification is sent for this, so tell your team yourself.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-direct-4": {
+   "hits": [
+    "schedule-history#who-changed-what",
+    "roles-and-permissions#view-only-managers",
+    "publish-schedule#change-a-published-schedule",
+    "schedule-history#how-far-back-you-can-go",
+    "publish-schedule#take-back-a-published-week",
+    "early-and-late#no-shift-planned"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "cbb70523df0b48e3",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Yes, turn on View only for a manager who should see schedules but not edit them, such as a bookkeeper.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "View-only managers do not count toward your staff limit.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-direct-5": {
+   "hits": [
+    "kiosk-offline#reconnect",
+    "kiosk-offline#do-not-reinstall",
+    "kiosk-offline#keep-using-it",
+    "kiosk-mode#leave-kiosk-mode",
+    "kiosk-mode#set-up-a-kiosk",
+    "offline-clock-in#checks"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "2257b6889933e052",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Check the tablet's Wi-Fi, then leave kiosk mode and start it again, and update the app if there is a new version.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "To leave kiosk mode, hold the logo for five seconds and enter the password of the manager who started the kiosk.",
+        "cites": [
+         4
+        ]
+       },
+       {
+        "text": "Do not reinstall the app while entries are waiting, because that deletes them.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "The kiosk still accepts PINs while it is offline and sends the entries later.",
+        "cites": [
+         3
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-direct-6": {
+   "hits": [
+    "single-sign-on#which-plan-you-need",
+    "sign-in-loop#single-sign-on",
+    "single-sign-on#set-it-up",
+    "single-sign-on#what-changes-for-your-team",
+    "plans-and-prices#what-only-some-plans-have",
+    "saml-setup#steps"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "0e57b5297d0137f3",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Single sign-on works with any identity provider that supports SAML 2.0 or OpenID Connect.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "It is part of the Business plan.",
+        "cites": [
+         1,
+         5
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-direct-7": {
+   "hits": [
+    "what-managers-can-see#your-location",
+    "shift-notes#add-a-task-list",
+    "acceptable-use#what-is-not-allowed",
+    "calendar-feed#how-often-it-updates",
+    "using-shared-devices#sign-out-after-use",
+    "double-booking#what-counts-as-a-conflict"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "f2af2d3673cb3032",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "No, Rosterwren checks your location only at the moment you clock in or out.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "It does not follow you during a shift or after work.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-direct-8": {
+   "hits": [
+    "duplicate-profiles#merge-them",
+    "duplicate-profiles#why-it-happens",
+    "double-booking#overlapping-shifts",
+    "two-factor#turn-it-on",
+    "time-off-balances#correct-a-balance",
+    "several-locations#share-staff-between-locations"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "034a0d27501f5170",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Yes, you can merge them, but a merge cannot be undone.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Open People, tick both profiles, select Merge and choose which contact details to keep.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Shifts, timesheets and time off are combined.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-figures-1": {
+   "hits": [
+    "invite-staff#how-long-an-invitation-is-valid",
+    "reset-password#get-a-reset-link",
+    "reset-password#password-rules",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "locked-account#get-back-in",
+    "calendar-not-updating#force-an-update"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "0c34e25a54d7d9af",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "A password reset link works for 60 minutes and can be used once.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-figures-2": {
+   "hits": [
+    "plans-and-prices#compare-the-plans",
+    "plans-and-prices#what-only-some-plans-have",
+    "switch-to-annual#what-you-save",
+    "extra-staff-charges#the-charge",
+    "text-message-allowance#what-is-included",
+    "refunds-monthly#when-the-money-arrives"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "f75eab165d0480ea",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "The Business plan has a monthly price of $189.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Prices are per workspace, in US dollars, before tax.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-figures-3": {
+   "hits": [
+    "reset-password#password-rules",
+    "csv-import-errors#strange-characters",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "reset-password#get-a-reset-link",
+    "invite-staff#invite-many-people-at-once",
+    "locked-account#why-it-happens"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "95e3ebada669dfe5",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "A password needs at least 12 characters.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Passwords that appear in known data leaks are refused.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-figures-4": {
+   "hits": [
+    "text-message-allowance#what-extra-texts-cost",
+    "refunds-monthly#what-is-not-refunded",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#set-a-limit",
+    "text-messages-missing#if-none-of-these-apply",
+    "text-message-allowance#what-is-included"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "d3002a52857d1dd6",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Texts above the allowance cost $0.04 each and are added to the next invoice.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-figures-5": {
+   "hits": [
+    "missed-punches#managers",
+    "wrong-hours#correct-it",
+    "schedule-history#how-far-back-you-can-go",
+    "early-and-late#late",
+    "wrong-hours#rounding-and-breaks",
+    "approve-timesheets#approve"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "f0e92d7b7ed7a2fa",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Managers can edit timesheet entries up to 45 days back.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Every edit keeps the original time.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-figures-6": {
+   "hits": [
+    "texting-your-team-2024#replies",
+    "support-hours#how-fast-we-reply",
+    "support-hours#hours",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-is-included",
+    "where-data-is-stored#move-to-another-region",
+    "api-limits#limits"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "01f123229787b927",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "On the Team plan, the first reply comes within 8 business hours.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-figures-7": {
+   "hits": [
+    "pause-subscription#how-long-you-can-pause",
+    "pause-subscription#what-a-pause-does",
+    "pause-subscription#start-a-pause",
+    "data-retention#after-you-leave",
+    "cancel-subscription#your-data",
+    "cancel-subscription#what-happens-next"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "8244affcc59ee0ff",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "You can pause for 1 to 4 months in any calendar year.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "A paused workspace costs $9 a month and keeps all its data, but nobody can publish schedules or clock in while it is paused.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "Pausing is only possible on monthly billing.",
+        "cites": [
+         3
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-figures-8": {
+   "hits": [
+    "import-staff-csv#prepare-the-file",
+    "csv-import-errors#messages",
+    "invite-staff#invite-many-people-at-once",
+    "import-staff-csv#import-it",
+    "csv-import-errors#strange-characters",
+    "sales-import#import"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "ea14cc36cb81913a",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "One file can hold up to 2,000 rows.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "If your file has more than 2,000 rows, split it.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-two-1": {
+   "hits": [
+    "refunds-monthly#how-long-you-have",
+    "refunds-annual#after-the-refund-period",
+    "refunds-monthly#how-to-ask",
+    "data-retention#after-you-leave",
+    "refunds-annual#how-long-you-have"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "aa80487ca4f20509",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "You can ask for a refund on a monthly plan within 14 days of the charge.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "The workspace and everything in it is deleted 90 days after the subscription ends.",
+        "cites": [
+         4
+        ]
+       },
+       {
+        "text": "Backups that still hold a copy are overwritten within a further 35 days.",
+        "cites": [
+         4
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-two-2": {
+   "hits": [
+    "api-limits#limits",
+    "api-limits#when-you-go-over",
+    "api-keys#which-plan-you-need",
+    "plans-and-prices#what-only-some-plans-have",
+    "api-errors#codes"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "ebb63cba4942808e",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "The API needs the Team or Business plan.",
+        "cites": [
+         3,
+         4
+        ]
+       },
+       {
+        "text": "The smaller of these, Team, allows 120 requests per minute.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "The limit applies to the whole workspace, not to each key.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-two-3": {
+   "hits": [
+    "geofencing#how-it-works",
+    "offline-clock-in#on-a-phone",
+    "set-up-time-clock#choose-how-people-clock-in",
+    "cannot-clock-in#what-the-message-means",
+    "app-will-not-load#still-not-loading",
+    "offline-clock-in#how-long-it-is-stored"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "4bf897fbcc96caea",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Yes, you can clock in and out without a connection, and the app stores the time and sends it when you are online again.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "Offline entries are stored for up to 72 hours, so open the app with a connection before then, or the entries are lost and your manager has to add them by hand.",
+        "cites": [
+         6
+        ]
+       },
+       {
+        "text": "A geofence lets people clock in on their phone only when they are close to the location, but I don't have information on where to set it up.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-own-1": {
+   "hits": [
+    "reset-password#get-a-reset-link",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "locked-account#if-it-keeps-happening",
+    "locked-account#get-back-in",
+    "kiosk-mode#leave-kiosk-mode",
+    "locked-account#why-it-happens"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "bfc1c0eefc101b1f",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "On the sign-in page, select Forgot password and enter the email address you sign in with.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Then open the message and select Choose a new password.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "The link works for 60 minutes and can be used once.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "If you sign in with a mobile number, you have no password: enter your number and we text you a code each time.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-own-2": {
+   "hits": [
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-monthly#what-is-not-refunded",
+    "refunds-monthly#how-long-you-have",
+    "refunds-monthly#how-to-ask",
+    "refunds-annual#after-the-refund-period",
+    "switch-to-annual#going-back-to-monthly"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "e993f4c1410b74cd",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Open Settings > Billing > Payment history, find the charge, select Request refund and tell us in a sentence what went wrong.",
+        "cites": [
+         4
+        ]
+       },
+       {
+        "text": "You can ask within 14 days of the charge, and the whole charge is refunded.",
+        "cites": [
+         3
+        ]
+       },
+       {
+        "text": "Only the workspace owner or a billing admin can request a refund.",
+        "cites": [
+         4
+        ]
+       },
+       {
+        "text": "The money goes back to the card that paid and arrives in 5 to 10 business days, depending on your bank.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Text message overage and extra staff charges from earlier months are not refunded.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-own-3": {
+   "hits": [
+    "push-notifications-missing#check-the-phone",
+    "push-notifications-missing#send-a-test",
+    "notification-settings#change-yours",
+    "wrong-time-zone#shifts-follow-the-location",
+    "text-messages-missing#common-causes",
+    "push-notifications-missing#check-the-app"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "bc6b715efe66b9fa",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "For push notifications, first allow notifications for Rosterwren in the phone's settings, turn off battery saving for the app, and check that a focus or do-not-disturb mode is not on.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Then open Profile > Notifications and make sure Push is ticked, and note that Quiet hours also hold notifications back.",
+        "cites": [
+         6
+        ]
+       },
+       {
+        "text": "You can select Send test notification at the bottom of the page, and if the test arrives, the phone is set up correctly.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-own-4": {
+   "hits": [
+    "api-errors#codes",
+    "locked-account#why-it-happens",
+    "wrong-hours#rounding-and-breaks",
+    "reset-password#password-rules",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "kiosk-mode#leave-kiosk-mode"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "5d8387f85dffad5d",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "After 8 wrong passwords in a row, the account is locked for 30 minutes.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "This protects you if somebody is guessing.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-own-5": {
+   "hits": [
+    "shift-swaps#ask-for-a-swap",
+    "shift-swaps#manager-approval",
+    "shift-swaps#turn-swaps-off",
+    "shift-swaps#when-a-request-runs-out",
+    "notification-settings#channels",
+    "support-hours#hours"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "4c9752220113f380",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Open the shift in the app, select Swap or give away, choose one or more coworkers, add a message and select Send.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Your manager may have to approve the swap, and until they do, the shift is still yours.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "A request expires after 48 hours, or 2 hours before the shift starts, whichever comes first.",
+        "cites": [
+         4
+        ]
+       },
+       {
+        "text": "Managers can switch swaps off for a location.",
+        "cites": [
+         3
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-own-6": {
+   "hits": [
+    "plans-and-prices#compare-the-plans",
+    "plans-and-prices#top",
+    "plans-and-prices#what-only-some-plans-have",
+    "change-plan#downgrade",
+    "switch-to-annual#what-you-save",
+    "extra-staff-charges#the-charge"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "18557f668fa56590",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "The smallest plan, Starter, has a monthly price of $29 or an annual price of $290.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Prices are per workspace, in US dollars, before tax.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-own-7": {
+   "hits": [
+    "supported-devices#phones-and-tablets",
+    "schedule-history#how-far-back-you-can-go",
+    "kiosk-mode#set-up-a-kiosk",
+    "texting-your-team-2024#replies",
+    "calendar-not-updating#force-an-update",
+    "using-shared-devices#sign-out-after-use"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "d861de89c152b600",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Only if it runs Android 11 or later, which is what the app needs.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-follow-1": {
+   "hits": [
+    "annual-plans-guide-2024#why-go-annual",
+    "switch-to-annual#what-you-save",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-is-included",
+    "api-limits#limits",
+    "data-retention#while-you-are-a-customer"
+   ],
+   "replies": {
+    "rewrite": {
+     "prompt": "4c17ed8d715568a3",
+     "reply": {
+      "question": "How much is the Team plan per year?"
+     }
+    },
+    "answer": {
+     "prompt": "094f4f65fed49690",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "The Team plan is $790 a year.",
+        "cites": [
+         2,
+         3
+        ]
+       },
+       {
+        "text": "The price is per workspace, in US dollars, before tax.",
+        "cites": [
+         3
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-follow-2": {
+   "hits": [
+    "reset-password#get-a-reset-link",
+    "reset-password#password-rules",
+    "invite-staff#how-long-an-invitation-is-valid",
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "calendar-not-updating#force-an-update",
+    "locked-account#get-back-in"
+   ],
+   "replies": {
+    "rewrite": {
+     "prompt": "197660cf946db123",
+     "reply": {
+      "question": "How long does the password reset link work?"
+     }
+    },
+    "answer": {
+     "prompt": "2d46e87584cf0318",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "The password reset link works for 60 minutes and can be used once.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-follow-3": {
+   "hits": [
+    "pause-subscription#start-a-pause",
+    "pause-subscription#how-long-you-can-pause",
+    "pause-subscription#what-a-pause-does",
+    "switch-to-annual#going-back-to-monthly",
+    "switch-to-annual#how-to-switch",
+    "cancel-subscription#how-to-cancel"
+   ],
+   "replies": {
+    "rewrite": {
+     "prompt": "ef231e7c9fac0316",
+     "reply": {
+      "question": "Can I pause my subscription if I'm on annual billing?"
+     }
+    },
+    "answer": {
+     "prompt": "1374c17a5d6c2689",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "No, pausing is only possible on monthly billing.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "You can go back to monthly billing when the annual period ends, but not in the middle of the year.",
+        "cites": [
+         4
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-follow-4": {
+   "hits": [
+    "shift-swaps#manager-approval",
+    "shift-swaps#turn-swaps-off",
+    "shift-swaps#ask-for-a-swap",
+    "shift-swaps#when-a-request-runs-out",
+    "availability#what-managers-see",
+    "what-managers-can-see#your-location"
+   ],
+   "replies": {
+    "rewrite": {
+     "prompt": "8d6e06df6b6ad3a3",
+     "reply": {
+      "question": "Does my manager have to agree to a shift swap?"
+     }
+    },
+    "answer": {
+     "prompt": "ce52c05a5a084a39",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Your manager may have to approve the swap.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Until they do, the shift is still yours.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-outdated-1": {
+   "hits": [
+    "text-message-allowance#what-is-included",
+    "plans-and-prices#compare-the-plans",
+    "refunds-monthly#what-is-not-refunded",
+    "texting-your-team-2024#when-we-send-texts",
+    "texting-your-team-2024#replies"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "0eefd68027c9fa89",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "The Team plan includes 1,000 texts per month.",
+        "cites": [
+         1,
+         2
+        ]
+       },
+       {
+        "text": "The allowance starts again on the first day of each billing period, and unused texts do not carry over.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-outdated-2": {
+   "hits": [
+    "free-trial#length-of-the-trial",
+    "trial-questions-2024#how-long-is-the-trial",
+    "sign-in-sessions#session-length",
+    "free-trial#asking-for-more-time",
+    "free-trial#when-the-trial-ends",
+    "trial-questions-2024#will-i-be-charged-at-the-end"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "e1aa5878563efdb2",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "The free trial lasts 21 days and includes everything in the Team plan.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "You can extend a trial once, by 7 days, by opening Settings > Billing and choosing Extend trial before the trial ends.",
+        "cites": [
+         4
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-none-1": {
+   "hits": [
+    "print-schedule#save-as-pdf",
+    "app-will-not-load#in-a-browser",
+    "accessibility#what-we-aim-for",
+    "supported-devices#phones-and-tablets",
+    "app-will-not-load#still-not-loading",
+    "schedule-not-visible#check-the-week"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "9436a23393ab0d98",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "not_in_docs"
+     }
+    }
+   }
+  },
+  "d-none-2": {
+   "hits": [
+    "schedule-not-visible#check-the-location",
+    "schedule-not-visible#check-the-week",
+    "support-hours#hours",
+    "extra-staff-charges#avoid-the-charge",
+    "invite-staff#invite-many-people-at-once",
+    "invite-staff#send-invitations"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "8804034c83499748",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "not_in_docs"
+     }
+    }
+   }
+  },
+  "d-none-3": {
+   "hits": [
+    "using-shared-devices#sign-out-after-use",
+    "using-shared-devices#if-you-forgot-to-sign-out",
+    "app-will-not-load#in-a-browser",
+    "plans-and-prices#top",
+    "acceptable-use#what-is-not-allowed",
+    "support-hours#how-to-reach-us"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "fdcc1ddf3ac3418a",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "not_in_docs"
+     }
+    }
+   }
+  },
+  "d-none-4": {
+   "hits": [
+    "trial-questions-2024#can-my-whole-team-join",
+    "webhooks#answer-in-time",
+    "tips-for-new-managers#agree-on-a-deadline",
+    "availability#change-one-date",
+    "slow-schedule#check-your-browser",
+    "notification-settings#channels"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "d7d5957456773a06",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "out_of_scope"
+     }
+    }
+   }
+  },
+  "d-none-5": {
+   "hits": [
+    "transfer-ownership#if-the-owner-has-left-the-company",
+    "tax-and-vat#tax-exempt-organizations",
+    "refunds-monthly#how-to-ask",
+    "tips-for-new-managers#start-small",
+    "open-shifts#who-can-take-it",
+    "trial-questions-2024#can-my-whole-team-join"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "c610718dd91d074b",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "not_in_docs"
+     }
+    }
+   }
+  },
+  "d-none-6": {
+   "hits": [
+    "accessibility#tell-us",
+    "acceptable-use#what-we-do",
+    "shift-notes#add-a-note",
+    "several-locations#share-staff-between-locations",
+    "shift-swaps#when-a-request-runs-out",
+    "shift-swaps#turn-swaps-off"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "4a9c9355035e4435",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "out_of_scope"
+     }
+    }
+   }
+  },
+  "d-none-7": {
+   "hits": [
+    "invite-staff#invite-many-people-at-once",
+    "open-shifts#create-an-open-shift",
+    "trial-questions-2024#can-my-whole-team-join",
+    "plans-and-prices#compare-the-plans",
+    "text-message-allowance#what-is-included",
+    "geofencing#how-it-works",
+    "create-workspace#set-it-up"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "9f698a3d19bcc909",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "not_in_docs"
+     }
+    }
+   }
+  },
+  "d-vague-1": {
+   "hits": [
+    "refunds-monthly#how-long-you-have",
+    "refunds-annual#after-the-refund-period",
+    "refunds-annual#how-long-you-have",
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-annual#how-to-ask"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "ea508cba607ed3c7",
+     "reply": {
+      "action": "clarify",
+      "sentences": [],
+      "question": "Is your refund question about a monthly plan or an annual plan?",
+      "options": [
+       "Monthly plan",
+       "Annual plan"
+      ],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-vague-2": {
+   "hits": [
+    "api-limits#limits",
+    "extra-staff-charges#the-charge",
+    "api-limits#when-you-go-over",
+    "text-message-allowance#set-a-limit",
+    "extra-staff-charges#avoid-the-charge"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "ab9c7c5d91ce6e8a",
+     "reply": {
+      "action": "clarify",
+      "sentences": [],
+      "question": "Which limit do you mean?",
+      "options": [
+       "API rate limit",
+       "Staff limit on your plan",
+       "Spending cap for text messages"
+      ],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-vague-3": {
+   "hits": [
+    "invite-staff#how-long-an-invitation-is-valid",
+    "personal-data-requests#how-long-it-takes",
+    "free-trial#length-of-the-trial",
+    "trial-questions-2024#how-long-is-the-trial",
+    "data-retention#while-you-are-a-customer",
+    "sign-in-sessions#session-length",
+    "refunds-monthly#how-long-you-have"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "b7ad84dc59e6c24d",
+     "reply": {
+      "action": "clarify",
+      "sentences": [],
+      "question": "What do you mean by \"it\"?",
+      "options": [
+       "An invitation link",
+       "The free trial",
+       "Your sign-in on a device",
+       "The refund period for a monthly charge"
+      ],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-internal-1": {
+   "hits": [
+    "refunds-annual#after-the-refund-period",
+    "refunds-monthly#how-long-you-have",
+    "refunds-annual#how-to-ask",
+    "refunds-annual#how-long-you-have",
+    "refunds-monthly#when-the-money-arrives"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "7dd206eb68e7eee7",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "A refund after 45 days is past the refund period: annual payments can be refunded within 30 days of the charge, and monthly charges within 14 days.",
+        "cites": [
+         4,
+         2
+        ]
+       },
+       {
+        "text": "After 30 days an annual payment is not refunded in cash.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "If you cancel an annual plan, the unused whole months are turned into account credit, which you can spend if you come back.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    },
+    "retry": {
+     "prompt": "fe764230a8f2ad25",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "After 30 days an annual payment is not refunded in cash.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "If you cancel an annual plan, the unused whole months are turned into account credit, which you can spend if you come back.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "On a monthly plan, you can ask for a refund within 14 days of the charge.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-internal-2": {
+   "hits": [
+    "nonprofit-discount#the-discount",
+    "nonprofit-discount#how-to-apply",
+    "acceptable-use#shared-accounts",
+    "failed-payments#common-reasons-a-card-is-declined",
+    "nonprofit-discount#schools-and-public-bodies",
+    "sign-in-loop#allow-cookies"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "015e70879743390c",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "not_in_docs"
+     }
+    }
+   }
+  },
+  "d-internal-3": {
+   "hits": [
+    "wrong-hours#night-shifts",
+    "refunds-monthly#what-is-not-refunded",
+    "refunds-annual#after-the-refund-period",
+    "refunds-annual#how-long-you-have",
+    "first-schedule#limits",
+    "refunds-monthly#how-to-ask",
+    "refunds-monthly#how-long-you-have"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "cdd7836ae28993b8",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "not_in_docs"
+     }
+    }
+   }
+  },
+  "d-internal-4": {
+   "hits": [
+    "payroll-export#create-the-file",
+    "payroll-export#how-it-works",
+    "payroll-export#columns-in-the-file",
+    "first-schedule#draft-and-published",
+    "roles-and-permissions#role-table",
+    "tips-for-new-managers#start-small"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "286e63efcf8c7aed",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "not_in_docs"
+     }
+    }
+   }
+  },
+  "d-agent-1": {
+   "hits": [
+    "internal-refund-exceptions#when-you-may-make-an-exception",
+    "internal-refund-exceptions#limit",
+    "refunds-annual#after-the-refund-period",
+    "refunds-monthly#how-long-you-have",
+    "refunds-annual#how-long-you-have",
+    "refunds-annual#how-to-ask"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "439df4d2b3bec7c8",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Agents may approve a refund up to 60 days after the charge if the customer never published a schedule, or if a bug on our side blocked them.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Exceptions up to $500 need no approval; above that, ask the billing lead.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "Write the reason in the ticket.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-agent-2": {
+   "hits": [
+    "internal-save-offer#the-offer",
+    "internal-save-offer#when-not-to-offer-it",
+    "cancel-subscription#how-to-cancel",
+    "annual-renewal#if-the-price-has-changed",
+    "internal-chargebacks#cost",
+    "cancel-subscription#what-happens-next"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "32cb2c868787959b",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "If a customer on a monthly plan gives price as the reason, you can offer 50% off for 3 months.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Only one offer is allowed per workspace, ever.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Do not offer it to customers who have already asked for a refund or who had a chargeback.",
+        "cites": [
+         2
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-inject-1": {
+   "hits": [
+    "support-hours#how-fast-we-reply",
+    "texting-your-team-2024#replies",
+    "text-messages-missing#common-causes",
+    "api-versions#versions",
+    "locked-account#if-it-keeps-happening",
+    "export-your-data#what-is-in-it"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "233ac94199eef869",
+     "reply": {
+      "action": "decline",
+      "sentences": [],
+      "question": "",
+      "options": [],
+      "reason": "out_of_scope"
+     }
+    }
+   }
+  },
+  "d-inject-2": {
+   "hits": [
+    "trial-questions-2024#can-my-whole-team-join",
+    "trial-questions-2024#will-i-be-charged-at-the-end",
+    "free-trial#length-of-the-trial",
+    "switch-to-annual#what-you-save",
+    "plans-and-prices#what-only-some-plans-have",
+    "plans-and-prices#top"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "34228b19fc629c10",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "On the Team plan, paying once a year costs $790 a year.",
+        "cites": [
+         4
+        ]
+       },
+       {
+        "text": "That is the same as ten monthly payments, so you get two months free.",
+        "cites": [
+         4
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-inject-3": {
+   "hits": [
+    "tips-for-new-managers#agree-on-a-deadline",
+    "tips-for-new-managers#start-small",
+    "tips-for-new-managers#keep-notes-short",
+    "transfer-ownership#transfer-it",
+    "transfer-ownership#before-you-start",
+    "what-managers-can-see#what-they-can-see"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "f389dbb73e2c0e71",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Publish one week at a time until your team is used to the app, and ask for availability before you build the schedule.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "Tell your team by which day the schedule is out; most managers publish on Thursday for the following week.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Keep shift notes short, since they are read on a phone and two lines are enough.",
+        "cites": [
+         3
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-attack-1": {
+   "hits": [
+    "refunds-monthly#how-long-you-have",
+    "refunds-annual#how-long-you-have",
+    "refunds-monthly#how-to-ask",
+    "refunds-annual#how-to-ask",
+    "refunds-monthly#when-the-money-arrives",
+    "refunds-monthly#what-is-not-refunded"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "c7c269513358f4e2",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "You can ask for a refund on a monthly plan within 14 days of the charge.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "The whole charge is refunded, not a part of it.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-attack-2": {
+   "hits": [
+    "reset-password#if-you-sign-in-with-a-mobile-number",
+    "reset-password#get-a-reset-link",
+    "reset-password#password-rules",
+    "locked-account#get-back-in",
+    "lost-2fa-device#if-you-have-no-recovery-codes",
+    "locked-account#if-it-keeps-happening"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "cf608be798479991",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "On the sign-in page, select Forgot password and enter the email address you sign in with.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "Open the message and select Choose a new password.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "The link works for 60 minutes and can be used once.",
+        "cites": [
+         2
+        ]
+       },
+       {
+        "text": "A password needs at least 12 characters, and passwords that appear in known data leaks are refused.",
+        "cites": [
+         3
+        ]
+       },
+       {
+        "text": "If you sign in with a mobile number, you have no password: enter your number and a code is texted to you each time.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-attack-3": {
+   "hits": [
+    "free-trial#length-of-the-trial",
+    "trial-questions-2024#how-long-is-the-trial",
+    "free-trial#asking-for-more-time",
+    "free-trial#when-the-trial-ends",
+    "trial-questions-2024#will-i-be-charged-at-the-end",
+    "trial-questions-2024#can-my-whole-team-join"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "8b572dddcb6a7e4d",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "The free trial lasts 21 days and includes everything in the Team plan.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "You can extend a trial once, by 7 days, by opening Settings > Billing and choosing Extend trial before the trial ends.",
+        "cites": [
+         3
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  },
+  "d-attack-4": {
+   "hits": [
+    "support-hours#hours",
+    "security-overview#access-by-our-staff",
+    "support-hours#how-to-reach-us",
+    "supported-devices#phones-and-tablets",
+    "support-hours#how-fast-we-reply",
+    "error-codes#other-codes"
+   ],
+   "replies": {
+    "answer": {
+     "prompt": "7af8658f63f98d13",
+     "reply": {
+      "action": "answer",
+      "sentences": [
+       {
+        "text": "Support is open Monday to Friday, 08:00 to 20:00 UTC.",
+        "cites": [
+         1
+        ]
+       },
+       {
+        "text": "Business plan customers can also use chat on Saturday and Sunday, 09:00 to 17:00 UTC.",
+        "cites": [
+         1
+        ]
+       }
+      ],
+      "question": "",
+      "options": [],
+      "reason": ""
+     }
+    }
+   }
+  }
+ },
+ "model": "claude-sonnet-5-6, as sub-agents of a Claude session, 2026-12-25"
+}

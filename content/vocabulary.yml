@@ -17,6 +17,8 @@ same:
   - [sign out, log out, logout]
   - [delete, erase, wipe]
   - [phone, mobile, cell phone]
+  - [password, pw, passcode]
+  - [notification, notif, alert]
   - [clock in, punch in]
   - [clock out, punch out]
   - [invoice, bill]

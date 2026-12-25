@@ -31,7 +31,11 @@ MAX_SENTENCES = 8
 MAX_LENGTH = 600
 SUPPORT = 0.5  # share of a sentence's words that its passages must contain
 SAME_POINT = 0.6  # share of a sentence's words from which a statement counts as being about the same point
-_DENIES = re.compile(r"\b(?:not|no|never|cannot|without|nobody|none|neither|nor|unable)\b|n['\u2019]t\b", re.I)
+SAME_WORDS = 0.8  # overlap from which a sentence counts as the source's own sentence, reworded
+_YES_NO = re.compile(r"^(?:yes|no)[,.:;!]\s+", re.I)  # answers the question, and says nothing about the source
+_CLAUSE = re.compile(r"[;:]\s+|,\s+(?:(?:and|but|or|so|because|which|then|otherwise)\s+)?|\s+(?:because|but|although|unless)\s+", re.I)
+_DENIES = re.compile(r"\b(?:not|no|never|cannot|without|nobody|none|neither|unable)\b|n['\u2019]t\b", re.I)
+_DENIAL_WORDS = re.compile(r"\b(?:never|cannot|without|nobody|none|neither|nor|unable)\b", re.I)
 _ADDRESS = re.compile(
     r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:|www\.|//)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:example|com|net|org|io|co|app|dev|info|biz|ai|me|ly)\b(?:/\S*)?",
     re.I,
@@ -67,22 +71,52 @@ def _source(hit: Hit) -> str:
 
 
 def _about(text: str, vocabulary: Vocabulary) -> set[str]:
-    return {word for word in vocabulary.meaning(text) if not word[0].isdigit()}
+    """The words that carry meaning, without figures and denials: those have their own checks."""
+    return {word for word in vocabulary.meaning(_DENIAL_WORDS.sub(" ", text)) if not word[0].isdigit()}
 
 
-def _unsupported(text: str, source: str, passages: list[str], vocabulary: Vocabulary) -> str | None:
+def _unsupported(text: str, source: str, headings: list[str], passages: list[str], vocabulary: Vocabulary) -> str | None:
     about = _about(text, vocabulary)
     if not about:
         return None
     if len(about & _about(source, vocabulary)) / len(about) < SUPPORT:
         return "says something its source does not"
-    near = [(len(about & _about(s, vocabulary)) / len(about), s) for p in passages for s in statements(p)]
-    best = max((share for share, _ in near), default=0)
-    same_point = [s for share, s in near if share >= max(SAME_POINT, best - 0.1)]
-    denies = bool(_DENIES.search(text))
-    if same_point and all(bool(_DENIES.search(s)) != denies for s in same_point):
-        return "says the opposite of its source"
-    return None
+    return "says the opposite of its source" if _turned_round(text, headings, passages, vocabulary) else None
+
+
+def _denies(text: str) -> bool:
+    return len(_DENIES.findall(text)) % 2 == 1  # "cannot sign in without a code" affirms: a code is needed
+
+
+def _turned_round(text: str, headings: list[str], passages: list[str], vocabulary: Vocabulary) -> bool:
+    """Whether the sentence, or a part of it, denies what the source affirms there, or the other way round.
+
+    Also part by part, because "Texts start again each month, and unused ones do not carry over" both affirms
+    and denies. A part is judged only against statements about the same point; if there are none, it is not judged.
+    """
+    text = _YES_NO.sub("", text)
+    said = [(s, _about(s, vocabulary)) for p in passages for s in statements(p)]
+    whole = _about(text, vocabulary)
+    twins = [s for s, words in said if len(whole & words) >= SAME_WORDS * len(whole | words) > 0]
+    said += [(c, _about(c, vocabulary)) for s, _ in list(said) for c in _CLAUSE.split(s)]
+    warnings = [words for h in headings if _denies(h) and (words := _about(h, vocabulary))]  # "Do not reinstall"
+
+    parts = [(part, _about(part, vocabulary)) for part in _CLAUSE.split(text)]
+    backed = []  # for each part that denies something: does the source deny it too?
+    for part, about in parts:
+        near = [(len(about & words) / (len(about) or 1), s) for s, words in said]
+        best = max((share for share, _ in near), default=0)
+        same_point = [s for share, s in near if share >= max(SAME_POINT, best - 0.1)]
+        denies = _denies(part)
+        if denies:
+            backed.append(any(_denies(s) for s in same_point) or any(words <= about for words in warnings))
+            if backed[-1]:
+                continue
+        if len(about) > 1 and same_point and all(_denies(s) != denies for s in same_point):
+            return True
+    if twins and all(_denies(s) != _denies(text) for s in twins):
+        return not backed or not all(backed)
+    return False
 
 
 def problem(text: str, cites: list, hits: list[Hit], vocabulary: Vocabulary) -> str | None:
@@ -103,7 +137,8 @@ def problem(text: str, cites: list, hits: list[Hit], vocabulary: Vocabulary) -> 
     absent = missing(text, source)
     if absent:
         return f"figure not in the source: {', '.join(absent)}"
-    return _unsupported(text, source, [hits[n - 1].chunk.text for n in cites], vocabulary)
+    cited = [hits[n - 1].chunk for n in cites]
+    return _unsupported(text, source, [c.heading for c in cited], [c.text for c in cited], vocabulary)
 
 
 def check(raw: str, hits: list[Hit], vocabulary: Vocabulary | None = None) -> Checked:

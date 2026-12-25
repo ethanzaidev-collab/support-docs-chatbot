@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
@@ -19,6 +20,10 @@ POOL = 30  # how many candidates each kind of search contributes
 RRF = 60  # the usual constant of reciprocal rank fusion: it keeps one first place from deciding alone
 TITLE_WEIGHT = 2  # a word in the title or heading counts as if it stood in the text twice more
 SYNONYM = 0.85  # a synonym counts a little less than the word that was typed
+SIBLING = 0.2  # share of its article's best score that a section gets: the steps often stand next to the explanation
+MAX_PARTS = 3  # of one message, that are searched for on their own
+_ASKS = r"(?:where|how|what|when|why|who|which|can|could|do|does|did|is|are|will|would|should|may)\b"
+_NEXT_QUESTION = re.compile(rf"(?<=[.?!;])\s+|,?\s+(?:and|also|plus)\s+(?={_ASKS})", re.I)
 
 
 @dataclass(frozen=True)
@@ -40,6 +45,17 @@ class _Index:
     heads: list[set[str]]
     bm25: BM25
     conflicts: list[Conflict] = field(default_factory=list)
+
+
+def questions_in(message: str) -> list[str]:
+    """The questions in a message that asks more than one thing, or that says something else as well.
+
+    Searched as one text, "Where do I set up X, and does Y work offline?" can fill every place with
+    passages about Y. Returns nothing for a plain single question.
+    """
+    parts = [p.strip() for p in _NEXT_QUESTION.split(message)]
+    asked = [p for p in parts if (p.endswith("?") or re.match(_ASKS, p, re.I)) and len(set(terms(p))) > 1]
+    return asked[:MAX_PARTS] if len(parts) > 1 else []
 
 
 class Retriever:
@@ -92,6 +108,19 @@ class Retriever:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {', '.join(MODES)}")
         index = self._index(viewer)
+        lists = [self._ranked(index, text, viewer, mode) for text in (question, *questions_in(question))]
+        hits: dict[str, Hit] = {}
+        for rank in range(POOL):  # the message as a whole and each question in it take turns
+            for hit in (ranked[rank] for ranked in lists if rank < len(ranked)):
+                if hit.chunk.id not in hits and len(hits) < limit:
+                    below = min((h.score for h in hits.values()), default=hit.score)
+                    hits[hit.chunk.id] = replace(hit, score=min(hit.score, below))
+        found = self._settle(index, list(hits.values()))
+        if not all(viewer.may_see(h.chunk.audience) for h in found):  # cannot happen; if it ever does, say nothing
+            raise PermissionError("A passage outside this viewer's audience reached the results")
+        return found
+
+    def _ranked(self, index: _Index, question: str, viewer: Viewer, mode: str) -> list[Hit]:
         concepts = self._concepts(index, question)
         found = [self._matches(index, concept) for concept in concepts]
         keyword: dict[int, int] = {}
@@ -108,11 +137,12 @@ class Retriever:
             vector = {index.by_id[i]: rank for rank, (i, _) in enumerate(near, 1) if i in index.by_id}
         fused = {n: sum(1 / (RRF + ranks[n]) for ranks in (keyword, vector) if n in ranks) for n in {*keyword, *vector}}
         scored = self._rerank(index, concepts, found, fused)
-        best = sorted(scored, key=lambda n: (-scored[n], index.chunks[n].id))[:limit]
-        hits = self._settle(index, [Hit(index.chunks[n], scored[n], keyword.get(n), vector.get(n)) for n in best])
-        if not all(viewer.may_see(h.chunk.audience) for h in hits):  # cannot happen; if it ever does, say nothing
-            raise PermissionError("A passage outside this viewer's audience reached the results")
-        return hits
+        article: dict[str, float] = defaultdict(float)
+        for n, score in scored.items():
+            article[index.chunks[n].article] = max(article[index.chunks[n].article], score)
+        scored = {n: score + SIBLING * article[index.chunks[n].article] for n, score in scored.items()}
+        best = sorted(scored, key=lambda n: (-scored[n], index.chunks[n].id))
+        return [Hit(index.chunks[n], scored[n], keyword.get(n), vector.get(n)) for n in best]
 
     @staticmethod
     def _matches(index: _Index, concept: Concept) -> dict[int, tuple[float, float]]:
@@ -169,13 +199,14 @@ class Retriever:
             won[conflict.newer.chunk.id].append(conflict)
         out: dict[str, Hit] = {}
         for hit in hits:
-            text = hit.chunk.text
+            text, score = hit.chunk.text, hit.score
             for conflict in lost[hit.chunk.id]:
                 text = without(text, conflict.older)
                 winner = conflict.newer.chunk
                 if winner.id not in out:
                     out[winner.id] = next((h for h in hits if h.chunk.id == winner.id), Hit(winner, hit.score))
+                score = min(score, out[winner.id].score - 0.001)  # what is left of an outdated passage comes after the current one
             if text and hit.chunk.id not in out:
-                out[hit.chunk.id] = replace(hit, chunk=replace(hit.chunk, text=text))
+                out[hit.chunk.id] = replace(hit, score=score, chunk=replace(hit.chunk, text=text))
         kept = sorted(out.values(), key=lambda h: -h.score)
         return [replace(h, conflicts=tuple(won[h.chunk.id])) for h in kept]
