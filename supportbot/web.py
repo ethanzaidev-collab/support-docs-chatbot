@@ -2,12 +2,17 @@
 
 # No "from __future__ import annotations" here: FastAPI has to see the real types, and some are made inside a function.
 import hmac
+import json
+import logging
+import threading
+from datetime import UTC, datetime
 from pathlib import Path
+from queue import SimpleQueue
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .assistant import MAX_QUESTION, Assistant, TooLong, UnknownConversation
@@ -19,6 +24,7 @@ from .screen import visible
 from .settings import Settings
 from .viewer import ADMIN, AGENT, CUSTOMER, Viewer
 
+log = logging.getLogger(__name__)
 STATIC = Path(__file__).resolve().parent / "static"
 FILES = {
     "widget.js": "text/javascript",
@@ -73,6 +79,20 @@ class HandoffRequest(BaseModel):
 
     conversation: str = Field(max_length=64)
     contact: str = Field(default="", max_length=254)
+
+
+class FeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    conversation: str = Field(max_length=64)
+    helpful: bool
+
+
+REFUSALS: dict[type[Exception], tuple[int, str]] = {
+    UnknownConversation: (404, "This conversation has ended. Start a new one."),
+    TooLong: (409, "This conversation has become very long. Start a new one, or pass it to a person."),
+    ValueError: (422, "Type a question first."),
+}
 
 
 def article_view(article: Article) -> dict:
@@ -154,21 +174,57 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
     def about() -> dict:
         return {"brand": settings.brand, "offline": assistant.llm.name == "offline"}
 
-    @app.post("/api/chat")
-    def chat(body: ChatRequest, who: As, request: Request) -> dict:
+    def spend() -> None:
+        allow(everyone, "everyone")  # a cap on what the model can cost in a day, whoever is asking
+
+    def may_ask(who: Viewer, request: Request) -> None:
         allow(questions, caller(request))
         if not who.staff:
             allow(one_caller, caller(request))
-        allow(everyone, "everyone")  # a cap on what the model can cost in a day, whoever is asking
+        spend()
+
+    @app.post("/api/chat")
+    def chat(body: ChatRequest, who: As, request: Request) -> dict:
+        may_ask(who, request)
         try:
             conversation, reply = assistant.ask(body.message, who, body.conversation)
-        except UnknownConversation:
-            raise HTTPException(404, "This conversation has ended. Start a new one.") from None
-        except TooLong:
-            raise HTTPException(409, "This conversation has become very long. Start a new one, or pass it to a person.") from None
-        except ValueError:
-            raise HTTPException(422, "Type a question first.") from None
+        except tuple(REFUSALS) as error:
+            raise HTTPException(*REFUSALS[type(error)]) from None
         return {"conversation": conversation, "reply": reply}
+
+    @app.post("/api/chat/stream")
+    def chat_stream(body: ChatRequest, who: As, request: Request) -> Response:
+        """The same, with a line of JSON for each step on the way. No sentence is sent before it has been checked."""
+        may_ask(who, request)
+        events: SimpleQueue = SimpleQueue()
+
+        def work() -> None:
+            try:
+                conversation, reply = assistant.ask(body.message, who, body.conversation, events.put)
+                events.put({"conversation": conversation, "reply": reply})
+            except tuple(REFUSALS) as error:
+                status, text = REFUSALS[type(error)]
+                events.put({"status": status, "detail": text})
+            except Exception:
+                log.exception("A question could not be answered")
+                events.put({"status": 500, "detail": "Something went wrong on our side. Try again in a minute."})
+            finally:
+                assistant.store.close()  # the connection of this thread
+                events.put(None)
+
+        def lines():
+            while (event := events.get()) is not None:
+                yield json.dumps(event) + "\n"
+
+        threading.Thread(target=work, daemon=True).start()
+        return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
+
+    @app.post("/api/feedback")
+    def feedback(body: FeedbackRequest, who: As, request: Request) -> dict:
+        allow(reads, caller(request))
+        if not assistant.store.rate(body.conversation, who, body.helpful, datetime.now(UTC).isoformat(timespec="seconds")):
+            raise HTTPException(404, "There is no answer to say that about.")
+        return {"helpful": body.helpful}
 
     @app.get("/api/articles/{article_id}")
     def article(article_id: str, who: As, request: Request) -> dict:
@@ -189,7 +245,7 @@ def create_app(assistant: Assistant, library: Library, settings: Settings) -> Fa
             raise HTTPException(422, "That email address does not look complete.") from None
         return {"ticket": ticket, "question": content["question"], "contact": content["contact"]}
 
-    app.include_router(desk_routes(assistant, library, settings, viewer, article_view))
+    app.include_router(desk_routes(assistant, library, settings, viewer, article_view, spend))
 
     @app.get("/embed")
     def embed() -> Response:

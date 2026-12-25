@@ -6,8 +6,12 @@ kind of caller, so a new route without a right does not go unnoticed.
 
 import json
 import logging
+import re
+import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime
+from difflib import SequenceMatcher
+from itertools import zip_longest
 from typing import Annotated, Literal
 
 import numpy as np
@@ -16,9 +20,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .assistant import Assistant
 from .conflicts import Conflict
-from .documents import Article, ArticleError, parse
+from .documents import Article, ArticleError, Chunk, parse
+from .drafts import DraftStore, Trials, worth_checking
+from .figures import figures
 from .gaps import Asked, group
 from .library import Library, stamp
+from .retrieval import Retriever
+from .screen import visible
 from .settings import ROOT, Settings
 from .store import Outdated
 from .viewer import ADMIN, CUSTOMER, Viewer
@@ -49,6 +57,54 @@ class Dismissal(BaseModel):
     undo: bool = False
 
 
+class Trial(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source: str | None = Field(default=None, max_length=MAX_SOURCE)  # None: what if the article were retired?
+    format: Literal["md", "html"] = "md"
+    version: int = Field(ge=0)
+
+
+class NewCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=3, max_length=1000)
+    viewer: Literal["customer", "agent"] = "customer"
+    expect: Literal["answer", "clarify", "no_answer"] = "answer"
+    article: str = Field(default="", pattern="^[a-z0-9-]{0,100}$")
+    says: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(default=[], max_length=5)
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def differences(before: str, after: str) -> list[dict]:
+    """The lines that differ, each as pieces of text with a mark on what changed: {"old": [[text, changed]], "new": ...}."""
+
+    def pieces(old: str, new: str) -> tuple[list, list]:
+        a, b = re.findall(r"\w+|\W", old), re.findall(r"\w+|\W", new)
+        left, right = [], []
+        for op, i, j, m, n in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if i < j:
+                left.append(["".join(a[i:j]), op != "equal"])
+            if m < n:
+                right.append(["".join(b[m:n]), op != "equal"])
+        return left, right
+
+    a, b, out = before.splitlines(), after.splitlines(), []
+    for op, i, j, m, n in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        for old, new in zip_longest(a[i:j], b[m:n]):
+            if old is None or new is None:
+                out.append({"old": [[old, True]] if old else [], "new": [[new, True]] if new else []})
+            else:
+                left, right = pieces(old[:2000], new[:2000])
+                out.append({"old": left, "new": right})
+    return [row for row in out if row["old"] or row["new"]][:200]
+
+
 def _side(claim) -> dict:
     c = claim.chunk
     return {
@@ -62,13 +118,38 @@ def _side(claim) -> dict:
     }
 
 
+def _why(turn: dict, known: dict[str, Chunk]) -> dict:
+    """How an answer came about: what the search handed to the model, and what the check found in each sentence."""
+    reply, trace = turn["reply"], turn["trace"]
+    used = {(s["article"], s["anchor"]) for s in reply.get("sources", [])}
+    passages = []
+    for chunk_id, version, score in trace.get("hits", []):
+        article, _, anchor = chunk_id.partition("#")
+        chunk = known.get(chunk_id)
+        passages.append(
+            {"article": article, "title": chunk.title if chunk else article, "heading": chunk.heading if chunk else "", "score": score,
+             "internal": bool(chunk) and chunk.audience == "internal", "used": (article, anchor.partition("~")[0]) in used,
+             "state": "gone" if chunk is None else "changed" if chunk.version != version else ""}
+        )  # fmt: skip
+    return {
+        "passages": passages,
+        "sentences": [
+            {"text": s["text"], "sources": [c["source"] for c in s["cites"]], "figures": [f.shown.strip() for f in figures(s["text"])]}
+            for s in reply.get("sentences", [])
+        ],
+        "suggested": worth_checking(reply),
+    }
+
+
 def _pair(conflict: Conflict) -> dict:
     return {"key": conflict.key, "settled": conflict.settled, "newer": _side(conflict.newer), "older": _side(conflict.older)}
 
 
-def desk_routes(assistant: Assistant, library: Library, settings: Settings, viewer: Callable, article_view: Callable) -> APIRouter:
+def desk_routes(
+    assistant: Assistant, library: Library, settings: Settings, viewer: Callable, article_view: Callable, spend: Callable[[], None]
+) -> APIRouter:
     routes = APIRouter(prefix="/api/desk")
-    store, retriever = assistant.store, assistant.retriever
+    store, retriever, trials = assistant.store, assistant.retriever, Trials(assistant, library.embedder)
 
     def staff(who: Annotated[Viewer, Depends(viewer)]) -> Viewer:
         if not who.staff:
@@ -128,14 +209,15 @@ def desk_routes(assistant: Assistant, library: Library, settings: Settings, view
 
     @routes.get("/conversations")
     def conversations(who: Manager, unanswered: bool = False) -> dict:
-        return {"totals": store.totals(who), "conversations": store.list_conversations(who, unanswered)}
+        return {"totals": store.totals(who), "endings": store.endings(who), "conversations": store.list_conversations(who, unanswered)}
 
     @routes.get("/conversations/{ref}")
     def conversation(ref: str, who: Manager) -> list[dict]:
         turns = store.read_conversation(who, ref)
         if turns is None:
             raise HTTPException(404, "There is no such conversation.")
-        return turns
+        known = {c.id: c for c in store.chunks(who)}
+        return [{**turn, "why": _why(turn, known)} for turn in turns]
 
     @routes.get("/gaps")
     def gaps(who: Manager) -> list[dict]:
@@ -169,7 +251,7 @@ def desk_routes(assistant: Assistant, library: Library, settings: Settings, view
 
     @routes.post("/conflicts/dismiss")
     def dismiss(body: Dismissal, who: Manager) -> list[dict]:
-        store.dismiss(body.key, body.undo, datetime.now(UTC).isoformat(timespec="seconds"))
+        store.dismiss(body.key, body.undo, _now())
         return [_pair(c) for c in retriever.conflicts(who)]
 
     @routes.get("/articles")
@@ -187,6 +269,67 @@ def desk_routes(assistant: Assistant, library: Library, settings: Settings, view
     def preview(article_id: str, body: ArticleText, who: Manager) -> dict:
         shown = read(article_id, body)
         return {"article": article_view(shown), "flags": shown.flags}
+
+    @routes.post("/articles/{article_id}/trial")
+    def trial(article_id: str, body: Trial, who: Manager) -> dict:
+        """What this text would change, before anybody sees it. Nothing is saved."""
+        before = store.article(article_id, who)
+        if body.version != (before.version if before else 0) or (body.source is None and before is None):
+            raise HTTPException(409, "Someone else changed this article in the meantime. Open it again to see their version.")
+        article = None
+        if body.source is not None:
+            source = stamp(body.source, body.format, before.source if before else None)
+            article = read(article_id, ArticleText(source=source, format=body.format, version=body.version))
+        found = trials.compare(article_id, article, spend)
+        now = {c.key: c for c in retriever.conflicts(ADMIN)}
+        then = {c.key: c for c in Retriever(DraftStore(store, article_id, article, None), None, retriever.vocabulary).conflicts(ADMIN)}
+        return {
+            **found,
+            "flags": article.flags if article else (),
+            "lines": differences(before.source if before else "", body.source) if body.source is not None else [],
+            "conflicts": [_pair(c) for k, c in then.items() if k not in now],
+            "settled": [_pair(c) for k, c in now.items() if k not in then],
+        }
+
+    @routes.get("/articles/{article_id}/versions")
+    def versions(article_id: str, who: Manager) -> list[dict]:
+        return [{k: v for k, v in row.items() if k != "source"} for row in store.versions(article_id, who)]
+
+    @routes.get("/articles/{article_id}/versions/{version}")
+    def one_version(article_id: str, version: int, who: Manager) -> dict:
+        for row in store.versions(article_id, who):
+            if row["version"] == version:
+                return row
+        raise HTTPException(404, "This version is not kept any more.")
+
+    @routes.get("/checks")
+    def checks(who: Manager) -> list[dict]:
+        return store.checks(who)
+
+    @routes.post("/checks")
+    def add_check(body: NewCheck, who: Manager) -> list[dict]:
+        store.add_check(
+            {"id": f"c-{secrets.token_hex(4)}", **body.model_dump(), "question": " ".join(visible(body.question).split())}, _now()
+        )
+        return store.checks(who)
+
+    @routes.delete("/checks/{check_id}")
+    def remove_check(check_id: str, who: Manager) -> list[dict]:
+        if not store.remove_check(check_id):
+            raise HTTPException(404, "There is no such test.")
+        return store.checks(who)
+
+    @routes.post("/checks/{check_id}/run")
+    def run_check(check_id: str, who: Manager) -> dict:
+        """One at a time, so that a page can show how far it has come."""
+        check = next((c for c in store.checks(who) if c["id"] == check_id), None)
+        if check is None:
+            raise HTTPException(404, "There is no such test.")
+        spend()
+        reply, problems = trials.check(check)
+        ran = _now()
+        store.mark_check(check_id, problems, ran)
+        return {**check, "ran": ran, "problems": problems, "reply": reply}
 
     @routes.put("/articles/{article_id}")
     def save(article_id: str, body: ArticleText, who: Manager) -> dict:

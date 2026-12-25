@@ -7,6 +7,7 @@ import logging
 import re
 import secrets
 import time
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 
 from .figures import figures
@@ -21,6 +22,7 @@ from .verify import Checked, check, quote
 from .viewer import Viewer
 
 log = logging.getLogger(__name__)
+Progress = Callable[[dict], object]
 PASSAGES = 6
 MAX_QUESTION = 1000
 MAX_TURNS = 40
@@ -55,8 +57,11 @@ class Assistant:
 
     # --- a question -----------------------------------------------------------------------------------
 
-    def ask(self, message: str, viewer: Viewer, conversation_id: str | None = None) -> tuple[str, dict]:
-        """Returns (conversation id, reply). The reply holds only what this viewer may see."""
+    def ask(
+        self, message: str, viewer: Viewer, conversation_id: str | None = None, progress: Progress = lambda event: None
+    ) -> tuple[str, dict]:
+        """Returns (conversation id, reply). The reply holds only what this viewer may see, and so do the
+        events that `progress` gets on the way: titles of the passages this viewer's search returned."""
         message = " ".join(visible(message).split())[:MAX_QUESTION]
         if not message:
             raise ValueError("The question is empty")
@@ -69,13 +74,18 @@ class Assistant:
             if len(conversation.turns) >= MAX_TURNS:
                 raise TooLong
         started = time.monotonic()
+        progress({"step": "search"})
         standalone = self._standalone(message, conversation.turns)
-        reply, trace = self._answer(standalone, viewer, conversation.turns)
+        reply, trace = self._answer(standalone, viewer, conversation.turns, progress)
         if removed:
             reply["removed"] = removed
         trace |= {"model": self.llm.name, "search": self.retriever.mode, "ms": round((time.monotonic() - started) * 1000)}
         self.store.add_turn(conversation.id, Turn(message, standalone, reply), trace, _now())
         return conversation.id, reply
+
+    def rehearse(self, question: str, viewer: Viewer) -> tuple[dict, dict]:
+        """The reply to a question that stands alone, and how it came about. Nothing is stored."""
+        return self._answer(question, viewer, ())
 
     def _conversation(self, conversation_id: str, viewer: Viewer) -> Conversation:
         conversation = self.store.conversation(conversation_id, viewer)
@@ -96,14 +106,15 @@ class Assistant:
         question = " ".join(visible(question).split())[:MAX_QUESTION] if isinstance(question, str) else ""
         return question or message
 
-    def _answer(self, question: str, viewer: Viewer, turns: tuple[Turn, ...]) -> tuple[dict, dict]:
+    def _answer(self, question: str, viewer: Viewer, turns: tuple[Turn, ...], progress: Progress = lambda event: None) -> tuple[dict, dict]:
         hits = self.retriever.search(question, viewer, PASSAGES)
         trace: dict = {"hits": [[h.chunk.id, h.chunk.version, round(h.score, 3)] for h in hits], "withheld": [], "attempts": 0}
         if not hits:
             return self._no_answer("not_in_docs"), trace
+        progress({"step": "read", "titles": list(dict.fromkeys(h.chunk.title for h in hits))})
         may_clarify = not (turns and turns[-1].reply["kind"] == "clarify")  # ask back once, then answer
         try:
-            checked = self._checked(answer_prompt(question, hits, may_clarify), hits, may_clarify, trace)
+            checked = self._checked(answer_prompt(question, hits, may_clarify), hits, may_clarify, trace, progress)
         except ModelError as error:
             log.warning("No reply from the model: %s", error)
             return self._no_answer("unavailable"), trace | {"error": str(error)}
@@ -115,7 +126,7 @@ class Assistant:
             return self._shown(checked, hits), trace
         return self._no_answer("not_supported"), trace
 
-    def _checked(self, prompt: str, hits: list[Hit], may_clarify: bool, trace: dict) -> Checked:
+    def _checked(self, prompt: str, hits: list[Hit], may_clarify: bool, trace: dict, progress: Progress) -> Checked:
         """The model's reply after the checks. A reply with something wrong in it gets one more try, with the reasons."""
         system = ANSWER_SYSTEM.format(brand=self.brand)
 
@@ -135,6 +146,7 @@ class Assistant:
         raw, first, problems = attempt(prompt)
         if not problems:
             return first
+        progress({"step": "again"})
         try:
             _, second, _ = attempt(retry_prompt(prompt, raw, problems))
         except ModelError as error:

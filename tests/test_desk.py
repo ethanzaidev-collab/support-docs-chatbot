@@ -20,6 +20,8 @@ EVERYBODY = {
     "GET /healthz",
     "GET /api/about",
     "POST /api/chat",
+    "POST /api/chat/stream",
+    "POST /api/feedback",
     "GET /api/articles/{article_id}",
     "POST /api/handoff",
     "GET /embed",
@@ -69,7 +71,14 @@ def test_every_route_for_every_kind_of_caller(client):
     assert len(routes) >= 22 and {f"{m} {p}" for m, p in routes} >= EVERYBODY | STAFF
     for method, path in routes:
         name = f"{method} {path}"
-        url = path.replace("{article_id}", "refunds").replace("{ticket_id}", "T-0").replace("{ref}", "0").replace("{name}", "chat.css")
+        url = (
+            path.replace("{article_id}", "refunds")
+            .replace("{ticket_id}", "T-0")
+            .replace("{ref}", "0")
+            .replace("{version}", "1")
+            .replace("{check_id}", "c-0")
+            .replace("{name}", "chat.css")
+        )
 
         def status(headers: dict, method=method, url=url) -> int:
             return client.request(method, url, headers=headers, json={} if method in ("POST", "PUT", "PATCH") else None).status_code
