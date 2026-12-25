@@ -437,7 +437,7 @@ def _lines(page, number: int, unseen: bool = False) -> tuple[list[_Line], bool]:
     is not wanted is emptied before the library reads it.
     """
     pieces: dict[float, list[tuple[float, float, str]]] = {}
-    ink = {"mode": 0, "white": False, "clear": False, "size": 12.0, "squeezed": False, "space": None, "window": None}
+    ink = {"mode": 0, "white": False, "clear": False, "size": 12.0, "squeezed": False, "space": None, "window": None, "pale": False}
     path: dict = {"box": None, "cuts": False}  # the rectangle that was just drawn, and whether it is to cut the page down to it
     layers: list[bool] = []  # for each marked part that is open: whether it lies on a layer that is switched off
     kept: list[dict] = []
@@ -481,6 +481,9 @@ def _lines(page, number: int, unseen: bool = False) -> tuple[list[_Line], bool]:
                 old, new = ink["window"], path["box"]
                 ink["window"] = new if not old else (max(old[0], new[0]), max(old[1], new[1]), min(old[2], new[2]), min(old[3], new[3]))
             path.update(box=None, cuts=False)
+        elif name in ("G", "RG", "K") and args:  # the color of outlines, for letters that are drawn as outlines only
+            numbers = [float(a) for a in args if isinstance(a, int | float)]
+            ink["pale"] = (max(numbers) < 0.08) if name == "K" else bool(numbers) and min(numbers) > 0.92
         elif name in ("BDC", "BMC"):
             layers.append(name == "BDC" and len(args) > 1 and str(args[0]) == "/OC" and _switched_off(page, args[1]))
         elif name == "EMC" and layers:
@@ -506,7 +509,20 @@ def _lines(page, number: int, unseen: bool = False) -> tuple[list[_Line], bool]:
             outside = not forms and not (box.left - 2 <= x <= box.right and box.bottom - 2 <= y <= box.top)
             window = ink["window"]
             outside = outside or bool(window and not (window[0] - 2 <= x <= window[2] and window[1] - 2 <= y <= window[3]))
-            hidden = ink["mode"] in (3, 7) or ink["white"] or ink["clear"] or ink["squeezed"] or tiny or outside or any(layers)
+            outlined = ink["mode"] in (1, 5) and ink["pale"] or ink["mode"] in (2, 6) and ink["pale"] and ink["white"]
+            # inside one "TJ" a number moves the next letters: a very large one moves them off the page
+            thrown = name == "TJ" and any(isinstance(part, int | float) and abs(part) > 20_000 for part in args[0])
+            hidden = (
+                ink["mode"] in (3, 7)
+                or ink["white"]
+                or ink["clear"]
+                or ink["squeezed"]
+                or tiny
+                or outside
+                or any(layers)
+                or outlined
+                or thrown
+            )
             if hidden != unseen:
                 args[_SHOWS[name]] = type(args[_SHOWS[name]])()
                 dropped = True

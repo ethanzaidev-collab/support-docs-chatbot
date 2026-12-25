@@ -183,7 +183,7 @@ Left as it is:
 - **Two articles that differ only in a word the vocabulary does not list**, such as the region, are taken for a contradiction, and the newer one wins. The cure is a line in `vocabulary.yml` that says the two words exclude each other. A rule that looked at the titles was tried and taken out again: it let three of the five outdated articles of the sample through.
 - **Figures that changed places**, and the rest of what Known limits says about the figure check.
 - **"Enter the email address you sign in with and your card number"** is not seen as a request for card details: "enter your password" is what every sign-in page says.
-- **In a PDF**: letters that are drawn as one thing and stored as another, text under a white box, and fonts whose letters draw nothing. **In HTML**: 20 of the reviewer's 143.
+- **In a PDF**: letters that are drawn as one thing and stored as another, text under a white box, fonts whose letters draw nothing, and text in a drawing within the page that is made transparent or placed beside the page. **In a Word file**: text typed into a field code. **In HTML**: 20 of the reviewer's 143.
 - **Zendesk** may get a ticket twice if its answer to the first attempt is lost on the way. Not tried: no account.
 - No test notices if the notice about an outdated article appears on an answer that does not use the figure, if the list of conversations comes in another order, or if SQLite writers stop queueing.
 
