@@ -1,4 +1,4 @@
-# Upwork portfolio entry
+# Portfolio entry
 
 The result below comes from the blind run recorded in the README. Update it if you re-run the evaluation with another model.
 

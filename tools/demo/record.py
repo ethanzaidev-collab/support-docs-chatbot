@@ -30,7 +30,7 @@ TOKENS = {"AGENT_TOKEN": "agent-token-for-the-video", "ADMIN_TOKEN": "admin-toke
 SERVE = os.environ.get("DEMO_SERVE", "-m supportbot").split()  # another way to start the app, with a model that is no setting of it
 BAR = 64  # height of the caption, in CSS pixels
 # The number on the end card is the one the portfolio entry states, so that the two cannot drift apart.
-_COUNTED = re.search(r"([\d,]+) automated tests", (ROOT / "docs" / "upwork_portfolio_entry.md").read_text(encoding="utf-8"))
+_COUNTED = re.search(r"([\d,]+) automated tests", (ROOT / "docs" / "portfolio_entry.md").read_text(encoding="utf-8"))
 TESTS = os.environ.get("DEMO_TESTS") or (_COUNTED[1] if _COUNTED else "")
 
 STYLE = """
